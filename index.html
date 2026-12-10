@@ -1,2086 +1,1065 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Pro עברית — STT · TTS</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎙️</text></svg>">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Noto+Sans+Hebrew:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-  /* =============================================================
-     TOKENS
-  ============================================================= */
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>דיבור לטקסט · טקסט לדיבור</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎙️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<!--
+  PURPOSE
+    A Hebrew speech-to-text and text-to-speech page designed for people who
+    are not comfortable with technology: one big button to talk, one button
+    for a recording file, plain-language messages, and all technical choices
+    (transcription engine, API keys) asked once in a short first-visit
+    question and otherwise hidden behind a single "החלפה" link.
+
+  HOW IT WORKS
+    - Two equal tabs: "לכתוב מדיבור" (speech to text) and "להקריא טקסט"
+      (text to speech).
+    - Speech to text: on the first visit a dialog asks "free on my computer"
+      (the on-device ivrit.ai model in zipformer-worker.js, no key) or "in the
+      cloud" (pick a provider and paste its API key). The choice and keys are
+      saved in localStorage. Live dictation streams microphone audio to the
+      chosen engine; files are sent whole. The text is editable and is also
+      saved in localStorage so a refresh never loses it.
+    - Text to speech: the text is sent to the chosen cloud provider (Gemini,
+      ElevenLabs, OpenAI or Azure, key required) and the returned audio is
+      played and can be saved.
+    - All API calls go straight from the browser to the provider; keys never
+      leave the user's browser except to that provider.
+-->
+<style>
   :root {
-    --bg:        #07090f;
-    --surface:   #0d1320;
-    --surface-2: #141c2e;
-    --surface-3: #1a2438;
-    --border:    rgba(255,255,255,0.055);
-    --border-2:  rgba(255,255,255,0.10);
-    --ink:       #dce8ff;
-    --ink-2:     #7a92b8;
-    --ink-3:     #3a506e;
-    --stt:       #4f8aff;
-    --stt-d:     #3a72ee;
-    --stt-g:     linear-gradient(135deg,#4f8aff,#6ea3ff);
-    --stt-bg:    rgba(79,138,255,0.11);
-    --tts:       #a78bfa;
-    --tts-d:     #8b5cf6;
-    --tts-g:     linear-gradient(135deg,#a78bfa,#c4a4ff);
-    --tts-bg:    rgba(167,139,250,0.12);
-    --danger:    #ff3b5c;
-    --danger-bg: rgba(255,59,92,0.11);
-    --success:   #22c97a;
-    --r-xs: 6px; --r-sm: 8px; --r-md: 12px; --r-lg: 18px; --r-xl: 24px; --r-2xl: 32px;
-    --sidebar-w: 272px;
-    --topbar-h:  58px;
-    --font:   'Plus Jakarta Sans','Noto Sans Hebrew',system-ui,sans-serif;
-    --font-tx:'Noto Sans Hebrew','Plus Jakarta Sans',sans-serif;
-    --shadow-stt: 0 4px 20px rgba(79,138,255,0.30);
-    --shadow-tts: 0 4px 20px rgba(167,139,250,0.28);
-    --shadow-danger: 0 4px 20px rgba(255,59,92,0.30);
+    --bg:#f4f6fb; --card:#ffffff; --ink:#1b2333; --ink-2:#4a5468; --ink-3:#7a8599;
+    --line:#dde2ec; --brand:#2563eb; --brand-soft:#e6eeff; --rec:#e11d48; --rec-soft:#ffe4ea;
+    --ok:#15803d; --ok-soft:#dcfce7; --err:#b91c1c; --err-soft:#fee2e2; --tts:#7c3aed; --tts-soft:#efe7ff;
+    --radius:18px; --shadow:0 2px 10px rgba(20,30,60,.07);
   }
-  [data-theme="light"] {
-    --bg:        #edf2f9;
-    --surface:   #ffffff;
-    --surface-2: #f2f6fc;
-    --surface-3: #e6edf8;
-    --border:    rgba(0,0,0,0.055);
-    --border-2:  rgba(0,0,0,0.10);
-    --ink:       #0f172a;
-    --ink-2:     #475e80;
-    --ink-3:     #9eb4cc;
-    --stt-bg:    rgba(79,138,255,0.08);
-    --tts-bg:    rgba(167,139,250,0.09);
-    --danger-bg: rgba(255,59,92,0.08);
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#11151d; --card:#1a2030; --ink:#eef1f7; --ink-2:#b5bdcc; --ink-3:#8590a5;
+      --line:#2c3447; --brand:#5b8cff; --brand-soft:#1e2b4d; --rec:#ff4d6d; --rec-soft:#3a1a24;
+      --ok:#4ade80; --ok-soft:#14321f; --err:#f87171; --err-soft:#3b1717; --tts:#a78bfa; --tts-soft:#2a2045;
+      --shadow:none;
+    }
   }
-
-  /* =============================================================
-     RESET
-  ============================================================= */
-  *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
-  html { overflow-x:hidden; overscroll-behavior:none; -webkit-text-size-adjust:100%; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; }
   body {
-    font-family:var(--font); background:var(--bg); color:var(--ink);
-    height:100dvh; display:flex; flex-direction:column;
-    overflow:hidden; overscroll-behavior:none;
-    -webkit-font-smoothing:antialiased; max-width:100vw;
+    font-family:'Rubik', system-ui, sans-serif; font-size:18px; line-height:1.5;
+    background:var(--bg); color:var(--ink); -webkit-tap-highlight-color:transparent;
   }
-  button { font-family:var(--font); cursor:pointer; border:none; background:none; color:inherit; }
-  input,select,textarea { font-family:var(--font); }
-  a { color:var(--stt); text-decoration:none; }
-  a:hover { text-decoration:underline; }
-  ::-webkit-scrollbar { width:3px; }
-  ::-webkit-scrollbar-track { background:transparent; }
-  ::-webkit-scrollbar-thumb { background:var(--border-2); border-radius:2px; }
+  button, select, input, textarea { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  .page { max-width:720px; margin:0 auto; padding:16px 16px calc(32px + env(safe-area-inset-bottom)); }
 
-  /* =============================================================
-     MODE SWITCHING
-  ============================================================= */
-  body[data-mode="tts"] .stt-only  { display:none !important; }
-  body[data-mode="tts"] .sidebar   { display:none !important; }
-  body[data-mode="tts"] #sttView   { display:none !important; }
-  body[data-mode="tts"] #ttsView   { display:flex !important; }
-  body[data-mode="stt"] .tts-only  { display:none !important; }
-  body[data-mode="stt"] #ttsView   { display:none !important; }
+  /* ── Tabs ── */
+  .tabs { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px; }
+  .tab {
+    border:2px solid var(--line); background:var(--card); border-radius:var(--radius);
+    padding:14px 8px; font-size:20px; font-weight:700; color:var(--ink-2); box-shadow:var(--shadow);
+  }
+  .tab .ic { display:block; font-size:28px; line-height:1.2; }
+  .tab.on[data-tab="stt"] { border-color:var(--brand); background:var(--brand-soft); color:var(--brand); }
+  .tab.on[data-tab="tts"] { border-color:var(--tts); background:var(--tts-soft); color:var(--tts); }
+  .view { display:none; }
+  .view.on { display:block; }
 
-  /* =============================================================
-     APP SHELL
-  ============================================================= */
-  .app-body { flex:1; display:flex; overflow:hidden; min-height:0; }
-  .app-main { flex:1; display:flex; flex-direction:column; overflow:hidden; min-width:0; }
-
-  /* =============================================================
-     TOPBAR
-  ============================================================= */
-  .topbar {
-    height:var(--topbar-h); display:flex; align-items:center;
-    padding:0 10px; border-bottom:1px solid var(--border);
-    background:var(--surface); gap:4px; flex-shrink:0; z-index:10;
-    position:relative;
-  }
-  .logo-mark {
-    width:30px; height:30px; min-width:30px; border-radius:9px;
-    display:flex; align-items:center; justify-content:center;
-    font-size:14px; transition:background 0.35s,box-shadow 0.35s;
-    background:var(--stt); box-shadow:var(--shadow-stt);
-    flex-shrink:0;
-  }
-  body[data-mode="tts"] .logo-mark {
-    background:var(--tts); box-shadow:var(--shadow-tts);
-  }
-  .logo-text { font-size:15px; font-weight:800; letter-spacing:-0.4px; white-space:nowrap; }
-
-  /* Mode pill */
-  .mode-pill {
-    display:flex; background:var(--surface-2); border:1px solid var(--border-2);
-    border-radius:22px; padding:3px; gap:2px; flex-shrink:0;
-  }
-  .mode-btn {
-    display:flex; align-items:center; gap:5px;
-    padding:5px 13px; border-radius:18px; font-size:12px; font-weight:800;
-    color:var(--ink-2); transition:all 0.22s; white-space:nowrap;
-  }
-  .mode-btn:hover { background:var(--surface-3); color:var(--ink); }
-  .mode-btn.m-stt.active { background:var(--stt); color:#fff; box-shadow:0 2px 10px rgba(79,138,255,0.35); }
-  .mode-btn.m-tts.active { background:var(--tts); color:#fff; box-shadow:0 2px 10px rgba(167,139,250,0.35); }
-
-  /* Status pill */
-  .topbar-mid { flex:1; display:flex; align-items:center; gap:7px; min-width:0; overflow:hidden; }
-  .status-pill { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:var(--ink-2); min-width:0; overflow:hidden; }
-  .s-dot { width:7px; height:7px; border-radius:50%; background:var(--ink-3); flex-shrink:0; transition:background 0.3s; }
-  .s-dot.active { background:var(--success); }
-  .s-dot.recording { background:var(--danger); animation:blink 1.2s ease-in-out infinite; }
-  @keyframes blink { 0%,100%{opacity:1}50%{opacity:0.35} }
-  .status-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .visualizer { display:flex; align-items:center; gap:2px; height:20px; opacity:0; transition:opacity 0.3s; flex-shrink:0; }
-  .visualizer.active { opacity:1; }
-  .v-bar { width:3px; height:3px; background:var(--danger); border-radius:2px; transition:height 0.08s ease; }
-
-  /* Icon button */
-  .icon-btn {
-    width:36px; height:36px; display:flex; align-items:center; justify-content:center;
-    border-radius:var(--r-sm); color:var(--ink-2); font-size:16px; transition:background 0.15s,color 0.15s;
-    flex-shrink:0;
-  }
-  .icon-btn:hover { background:var(--surface-2); color:var(--ink); }
-
-  /* Desktop topbar record/upload */
-  .tb-record-wrap { display:none; align-items:center; gap:6px; flex-shrink:0; }
-  .tb-btn {
-    display:flex; align-items:center; gap:6px; padding:7px 14px;
-    border-radius:var(--r-md); font-size:13px; font-weight:700;
-    transition:all 0.2s; white-space:nowrap; font-family:var(--font);
-  }
-  .tb-primary { background:var(--stt); color:#fff; box-shadow:0 2px 10px rgba(79,138,255,0.3); }
-  .tb-primary:hover { background:var(--stt-d); transform:translateY(-1px); }
-  .tb-primary.recording { background:var(--danger); box-shadow:var(--shadow-danger); }
-  .tb-primary:disabled { opacity:0.35; pointer-events:none; }
-  .tb-ghost { background:var(--surface-2); color:var(--ink); border:1px solid var(--border-2); }
-  .tb-ghost:hover { background:var(--surface-3); }
-  .tb-ghost:disabled { opacity:0.35; pointer-events:none; }
-  /* Desktop actions - hidden by default, shown on desktop */
-  .tb-actions-desktop { display:none; align-items:center; gap:1px; }
-
-  /* =============================================================
-     STT VIEW
-  ============================================================= */
-  #sttView { flex:1; display:flex; flex-direction:column; overflow:hidden; min-height:0; }
-  .transcript-wrap {
-    flex:1; overflow-y:auto; overflow-x:hidden;
-    padding:12px; display:flex; flex-direction:column; gap:12px;
-  }
-  #transcript {
-    width:100%; min-height:calc(100% - 16px); padding:18px;
-    border-radius:var(--r-lg); background:var(--surface); border:1px solid var(--border);
-    font-size:16px; line-height:1.85; white-space:pre-wrap; outline:none;
-    font-family:var(--font-tx); color:var(--ink); direction:rtl; transition:border-color 0.2s;
-  }
-  #transcript:focus { border-color:var(--border-2); }
-  #transcript:empty::before { content:"הטקסט המתומלל יופיע כאן..."; color:var(--ink-3); font-style:italic; pointer-events:none; }
-  #uploadProgress {
-    padding:14px 18px; background:var(--surface);
-    border:1px solid var(--border); border-radius:var(--r-md); display:none;
-  }
-  .prog-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-size:13px; font-weight:600; }
-  #progressLabel { color:var(--ink-2); }
-  #progressPercent { color:var(--stt); }
-  .prog-track { height:4px; background:var(--border-2); border-radius:2px; overflow:hidden; }
-  #progressBar { height:100%; width:0%; background:linear-gradient(90deg,var(--stt),#88b4ff); border-radius:2px; transition:width 0.3s; }
-
-  /* Mobile action bar */
-  .action-bar {
-    background:var(--surface); border-top:1px solid var(--border);
-    display:flex; align-items:center; padding:0 8px;
-    padding-bottom:env(safe-area-inset-bottom,0px);
-    gap:3px; flex-shrink:0; overflow:hidden; min-height:74px;
-  }
-  .ab-btn {
-    display:flex; flex-direction:column; align-items:center; gap:3px;
-    padding:5px 6px; border-radius:var(--r-md); font-size:10px; font-weight:700;
-    color:var(--ink-2); transition:all 0.15s; min-width:36px; flex-shrink:0;
-  }
-  .ab-btn:hover { background:var(--surface-2); color:var(--ink); }
-  .ab-btn:active { transform:scale(0.93); }
-  .ab-btn .ab-icon { font-size:18px; line-height:1; }
-  .ab-btn:disabled { opacity:0.3; pointer-events:none; }
-  .ab-record {
-    background:var(--stt); color:#fff !important; box-shadow:0 3px 12px rgba(79,138,255,0.35);
-    flex-direction:row; gap:5px; padding:10px 13px; font-size:13px; font-weight:800;
-    min-width:auto; flex:1; max-width:130px; justify-content:center; border-radius:var(--r-md);
-  }
-  .ab-record:hover { background:var(--stt-d) !important; transform:translateY(-1px); }
-  .ab-record.recording { background:var(--danger) !important; box-shadow:var(--shadow-danger); }
-  .ab-record:disabled { opacity:0.35 !important; pointer-events:none; }
-  .ab-upload {
-    background:var(--surface-2); color:var(--ink) !important; border:1px solid var(--border-2);
-    flex-direction:row; gap:5px; padding:10px 11px; font-size:13px; font-weight:700;
-    min-width:auto; flex-shrink:0; justify-content:center; border-radius:var(--r-md);
-  }
-  .ab-upload:hover { background:var(--surface-3) !important; }
-  .ab-sep { width:1px; height:26px; background:var(--border-2); flex-shrink:0; margin:0 2px; }
-  .ab-stats { display:flex; flex-direction:column; align-items:center; gap:1px; min-width:38px; flex-shrink:0; }
-  .ab-stats .sn { font-size:14px; font-weight:800; color:var(--ink); line-height:1; }
-  .ab-stats .sl { font-size:9px; font-weight:700; color:var(--ink-3); text-transform:uppercase; letter-spacing:0.4px; }
-
-  /* =============================================================
-     TTS VIEW
-  ============================================================= */
-  #ttsView {
-    flex:1; overflow-y:auto; overflow-x:hidden; padding:12px;
-    flex-direction:column; gap:10px; display:none;
-  }
-  .tts-wrap { display:flex; flex-direction:column; gap:10px; width:100%; }
-
-  /* Engine tabs (desktop only) */
-  .tts-eng-tabs { display:flex; gap:5px; flex-wrap:wrap; }
-  .tts-tab {
-    padding:7px 13px; border-radius:var(--r-md); font-size:12px; font-weight:700;
-    color:var(--ink-2); background:var(--surface); border:1.5px solid var(--border-2);
-    transition:all 0.18s; display:flex; align-items:center; gap:5px;
-  }
-  .tts-tab:hover { border-color:var(--tts); color:var(--tts); }
-  .tts-tab.active { background:var(--tts-bg); border-color:var(--tts); color:var(--tts); }
-
-  /* Mobile: compact engine indicator bar */
-  .tts-engine-bar {
-    display:none; /* shown via media query */
-    align-items:center; justify-content:space-between;
-    background:var(--surface); border:1px solid var(--border-2);
-    border-radius:var(--r-md); padding:10px 14px;
-    cursor:pointer; transition:border-color 0.18s; gap:8px;
-    flex-shrink:0;
-  }
-  .tts-engine-bar:hover { border-color:var(--tts); }
-  .teb-info { display:flex; align-items:center; gap:7px; min-width:0; overflow:hidden; }
-  .teb-eng { font-size:13px; font-weight:800; color:var(--ink); white-space:nowrap; }
-  .teb-dot { color:var(--ink-3); font-size:11px; }
-  .teb-model { font-size:12px; font-weight:600; color:var(--ink-2); white-space:nowrap; }
-  .teb-voice { font-size:12px; font-weight:600; color:var(--ink-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .teb-btn { font-size:12px; font-weight:700; color:var(--tts); white-space:nowrap; flex-shrink:0; }
-
-  /* TTS settings card */
-  .tts-card {
-    background:var(--surface); border:1px solid var(--border);
-    border-radius:var(--r-lg); padding:14px 16px;
-    display:flex; flex-direction:column; gap:11px;
-    animation:fadeUp 0.22s ease;
-  }
-  @keyframes fadeUp { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
-  .tts-row { display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; }
-  .tts-field { display:flex; flex-direction:column; gap:5px; flex:1; min-width:110px; }
-  .tts-lbl { font-size:11px; font-weight:700; color:var(--ink-2); }
-  .tts-sel,.tts-inp {
-    padding:8px 11px; background:var(--surface-2); border:1.5px solid var(--border-2);
-    border-radius:var(--r-sm); font-size:13px; color:var(--ink);
-    outline:none; transition:border-color 0.2s; width:100%; -webkit-appearance:none;
-  }
-  .tts-sel:focus,.tts-inp:focus { border-color:var(--tts); box-shadow:0 0 0 3px var(--tts-bg); }
-  .tts-sel { cursor:pointer; }
-
-  /* Speed slider */
-  .spd-row { display:flex; align-items:center; gap:6px; flex-shrink:0; }
-  .spd-lbl { font-size:11px; font-weight:700; color:var(--ink-2); white-space:nowrap; }
-  .spd-val { font-size:12px; font-weight:800; color:var(--tts); min-width:34px; text-align:center; }
-  input[type=range].spd-range {
-    -webkit-appearance:none; width:72px; height:4px;
-    background:var(--border-2); border-radius:2px; outline:none; cursor:pointer;
-  }
-  input[type=range].spd-range::-webkit-slider-thumb {
-    -webkit-appearance:none; width:15px; height:15px;
-    border-radius:50%; background:var(--tts); cursor:pointer; box-shadow:0 1px 6px rgba(167,139,250,0.4);
-  }
-  input[type=range].spd-range::-moz-range-thumb {
-    width:15px; height:15px; border-radius:50%; background:var(--tts); cursor:pointer; border:none;
-  }
-
-  /* Model chips */
-  .chip-row { display:flex; gap:5px; flex-wrap:wrap; }
-  .chip {
-    padding:4px 10px; border-radius:100px; font-size:10px; font-weight:700;
-    background:var(--surface-2); color:var(--ink-2); border:1px solid var(--border-2);
-    cursor:pointer; transition:all 0.15s;
-  }
-  .chip.active { background:var(--tts-bg); color:var(--tts); border-color:var(--tts); }
-  .chip:hover { border-color:var(--tts); }
-
-  /* Key row */
-  .tts-key-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
-  .key-ok  { font-size:11px; font-weight:700; color:var(--success); display:flex; align-items:center; gap:4px; }
-  .key-err { font-size:11px; font-weight:700; color:var(--danger);  display:flex; align-items:center; gap:4px; }
-  .key-set-link { font-size:10px; color:var(--ink-3); cursor:pointer; text-decoration:underline; text-underline-offset:2px; white-space:nowrap; }
-  .key-set-link:hover { color:var(--tts); }
-
-  /* TTS textarea */
-  .tts-text-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:5px; }
-  .tts-text-lbl { font-size:11px; font-weight:700; color:var(--ink-2); }
-  .from-transcript-btn {
-    font-size:10px; font-weight:700; color:var(--ink-3);
-    background:var(--surface-2); border:1px solid var(--border-2);
-    padding:3px 9px; border-radius:100px; transition:all 0.15s;
-  }
-  .from-transcript-btn:hover { color:var(--tts); border-color:var(--tts); }
-  #ttsText {
-    width:100%; min-height:130px; padding:13px 15px;
-    border-radius:var(--r-lg); background:var(--surface); border:1px solid var(--border);
-    font-size:15px; line-height:1.75; white-space:pre-wrap; outline:none;
-    font-family:var(--font-tx); color:var(--ink); direction:rtl; resize:none; transition:border-color 0.2s;
-  }
-  #ttsText:focus { border-color:var(--border-2); }
-  #ttsText::placeholder { color:var(--ink-3); font-style:italic; }
-  .tts-char { font-size:11px; color:var(--ink-3); text-align:left; margin-top:4px; }
-
-  /* Action buttons */
-  .tts-actions { display:flex; gap:7px; flex-wrap:wrap; align-items:center; }
-  .btn-play {
-    display:flex; align-items:center; gap:6px; padding:10px 20px; border-radius:var(--r-md);
-    font-size:14px; font-weight:800; background:var(--tts); color:#fff;
-    box-shadow:var(--shadow-tts); transition:all 0.2s; border:none; cursor:pointer;
-  }
-  .btn-play:hover { filter:brightness(1.1); transform:translateY(-1px); }
-  .btn-play:disabled { opacity:0.4; pointer-events:none; transform:none; }
-  .btn-stop {
-    display:flex; align-items:center; gap:6px; padding:10px 14px; border-radius:var(--r-md);
-    font-size:13px; font-weight:800; background:var(--danger-bg); color:var(--danger);
-    border:1px solid var(--danger); cursor:pointer; transition:all 0.2s;
-  }
-  .btn-dl {
-    display:flex; align-items:center; gap:6px; padding:10px 14px; border-radius:var(--r-md);
-    font-size:13px; font-weight:700; background:var(--surface-2); color:var(--ink);
-    border:1px solid var(--border-2); cursor:pointer; transition:all 0.15s;
-  }
-  .btn-dl:hover { background:var(--surface-3); }
-  .tts-status {
-    font-size:12px; font-weight:600; padding:9px 13px; border-radius:var(--r-md);
-    border:1px solid var(--border); background:var(--surface); color:var(--ink-2); display:none;
-    animation:fadeUp 0.2s ease;
-  }
-  .tts-status.show { display:block; }
-  .tts-status.err  { color:var(--danger); border-color:rgba(255,59,92,0.3); background:var(--danger-bg); }
-  #ttsAudio { width:100%; border-radius:var(--r-md); display:none; margin-top:4px; accent-color:var(--tts); }
-  #ttsAudio.show { display:block; }
-
-  /* =============================================================
-     SIDEBAR (desktop STT only)
-  ============================================================= */
-  .sidebar {
-    width:var(--sidebar-w); background:var(--surface); border-inline-start:1px solid var(--border);
-    display:none; flex-direction:column; overflow-y:auto; overflow-x:hidden; flex-shrink:0; height:100%;
-  }
-  .sb-head {
-    padding:14px 16px; border-bottom:1px solid var(--border);
-    display:flex; align-items:center; justify-content:space-between; gap:8px;
-  }
-  .sb-logo { display:flex; align-items:center; gap:8px; font-size:15px; font-weight:800; letter-spacing:-0.3px; }
-  .sb-section { padding:14px 16px; border-bottom:1px solid var(--border); }
-  .sb-label { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:1.2px; color:var(--ink-3); margin-bottom:10px; }
-  .sb-stats { display:flex; gap:20px; padding:4px 0; }
-  .sb-stat .sn { font-size:22px; font-weight:800; color:var(--ink); line-height:1; }
-  .sb-stat .sl { font-size:10px; font-weight:700; color:var(--ink-3); text-transform:uppercase; letter-spacing:0.4px; margin-top:2px; }
-  .info-card {
-    background:var(--surface-2); border:1px solid var(--border-2);
-    border-radius:var(--r-md); padding:11px 13px; margin-bottom:8px;
-    cursor:pointer; transition:border-color 0.2s;
-  }
-  .info-card:hover { border-color:var(--stt); }
-  .info-card.no-hover { cursor:default; }
-  .info-card.no-hover:hover { border-color:var(--border-2); }
-  .ic-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .ic-badge { font-size:12px; font-weight:700; color:var(--stt); background:var(--stt-bg); padding:3px 9px; border-radius:100px; }
-  .ic-action { font-size:11px; color:var(--ink-3); }
-  .model-info { font-size:11px; color:var(--ink-2); line-height:1.5; margin-top:8px; padding-top:8px; border-top:1px solid var(--border); }
-  .model-info strong { color:var(--ink); font-weight:700; }
-  .key-row { display:flex; gap:6px; align-items:center; margin-top:8px; }
-  .key-preview {
-    flex:1; font-size:11px; font-family:monospace; background:var(--bg);
-    border:1px solid var(--border-2); border-radius:6px; padding:5px 8px;
-    color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-  }
-
-  /* =============================================================
-     ENGINE GRID (used in modals/sheets)
-  ============================================================= */
-  .engine-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .engine-opt {
-    padding:11px 8px; border:1.5px solid var(--border-2);
-    border-radius:var(--r-md); cursor:pointer; text-align:center;
-    transition:all 0.18s; background:var(--surface-2);
-    display:flex; flex-direction:column; align-items:center; gap:3px;
-  }
-  .engine-opt:hover { border-color:var(--stt); background:var(--surface-3); }
-  .engine-opt.active { border-color:var(--stt); background:var(--stt-bg); box-shadow:0 0 0 1px var(--stt); }
-  /* TTS engine grid uses tts color */
-  .tts-engine-grid .engine-opt:hover { border-color:var(--tts); }
-  .tts-engine-grid .engine-opt.active { border-color:var(--tts); background:var(--tts-bg); box-shadow:0 0 0 1px var(--tts); }
-  .eo-icon { font-size:18px; }
-  .eo-name { font-size:11px; font-weight:700; color:var(--ink); }
-  .eo-desc { font-size:9px; color:var(--ink-2); line-height:1.3; }
-  .eo-caps { display:flex; gap:3px; justify-content:center; margin-top:3px; flex-wrap:wrap; }
-  .cap { font-size:8px; font-weight:700; padding:1px 5px; border-radius:4px; letter-spacing:0.2px; }
-  .cap-live { background:rgba(34,201,122,0.14); color:var(--success); }
-  .cap-file { background:rgba(79,138,255,0.14); color:var(--stt); }
-  .cap-tts  { background:rgba(167,139,250,0.14); color:var(--tts); }
-
-  /* =============================================================
-     FORMS
-  ============================================================= */
-  .f-group { margin-bottom:12px; }
-  .f-label { display:block; font-size:11px; font-weight:700; color:var(--ink-2); margin-bottom:5px; }
-  .f-input {
-    width:100%; padding:10px 13px; background:var(--surface-2); border:1.5px solid var(--border-2);
-    border-radius:var(--r-sm); font-size:16px; color:var(--ink);
-    outline:none; transition:border-color 0.2s,box-shadow 0.2s; -webkit-appearance:none;
-  }
-  .f-input:focus { border-color:var(--stt); box-shadow:0 0 0 3px var(--stt-bg); }
-  select.f-input { appearance:none; cursor:pointer; }
-  .f-hint { display:block; font-size:11px; color:var(--stt); margin-top:5px; }
+  /* ── Cards & buttons ── */
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:18px; box-shadow:var(--shadow); margin-bottom:14px; }
   .btn {
-    display:inline-flex; align-items:center; justify-content:center;
-    gap:7px; padding:11px 18px; border-radius:var(--r-md);
-    font-size:14px; font-weight:700; transition:all 0.2s;
-    border:none; cursor:pointer; font-family:var(--font); width:100%;
+    display:flex; align-items:center; justify-content:center; gap:8px; width:100%;
+    border:2px solid var(--line); background:var(--card); border-radius:14px;
+    padding:14px 12px; font-size:18px; font-weight:500; min-height:58px;
   }
-  .btn-primary { background:var(--stt); color:#fff; box-shadow:var(--shadow-stt); }
-  .btn-primary:hover { background:var(--stt-d); transform:translateY(-1px); }
-  .btn-ghost { background:var(--surface-2); color:var(--ink); border:1px solid var(--border-2); }
-  .btn-ghost:hover { background:var(--surface-3); }
+  .btn:active { transform:scale(.98); }
+  .btn-main { background:var(--brand); border-color:var(--brand); color:#fff; font-weight:700; font-size:20px; }
+  .btn-tts  { background:var(--tts); border-color:var(--tts); color:#fff; font-weight:700; font-size:22px; min-height:68px; }
+  .btn-danger { color:var(--err); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .link { background:none; border:none; color:var(--brand); text-decoration:underline; padding:4px; font-size:16px; }
 
-  /* =============================================================
-     SHEETS & MODALS
-  ============================================================= */
-  .sheet-backdrop {
-    position:fixed; inset:0; background:rgba(0,0,0,0.6);
-    backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
-    z-index:200; opacity:0; pointer-events:none; transition:opacity 0.3s;
+  /* ── Big microphone ── */
+  .mic-area { text-align:center; padding:22px 12px 18px; }
+  .status { font-size:21px; font-weight:500; margin-bottom:18px; min-height:32px; }
+  .status.rec { color:var(--rec); }
+  .mic {
+    width:148px; height:148px; border-radius:50%; border:none; margin:0 auto;
+    background:var(--brand); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    font-size:58px; box-shadow:0 8px 24px rgba(37,99,235,.35); position:relative;
   }
-  .sheet-backdrop.open { opacity:1; pointer-events:all; }
-  .settings-sheet {
-    position:fixed; bottom:0; left:0; right:0; z-index:201;
-    background:var(--surface); border-radius:var(--r-xl) var(--r-xl) 0 0;
-    border-top:1px solid var(--border-2); transform:translateY(100%);
-    transition:transform 0.35s cubic-bezier(0.34,1.1,0.64,1);
-    max-height:82dvh; overflow-y:auto;
-    padding-bottom:env(safe-area-inset-bottom,16px);
+  .mic small { font-size:17px; font-weight:700; margin-top:2px; }
+  .mic.rec { background:var(--rec); box-shadow:0 8px 24px rgba(225,29,72,.4); }
+  .mic.rec::after {
+    content:''; position:absolute; inset:-10px; border-radius:50%; border:4px solid var(--rec);
+    animation:pulse 1.4s ease-out infinite;
   }
-  .settings-sheet.open { transform:translateY(0); }
-  .sheet-handle { width:36px; height:4px; background:var(--border-2); border-radius:2px; margin:10px auto; }
-  .sheet-head {
-    display:flex; align-items:center; justify-content:space-between;
-    padding:4px 16px 14px; border-bottom:1px solid var(--border);
-  }
-  .sheet-title { font-size:15px; font-weight:800; }
-  .sheet-body { padding:14px 16px; display:flex; flex-direction:column; gap:14px; }
+  @keyframes pulse { from { transform:scale(.9); opacity:.9; } to { transform:scale(1.25); opacity:0; } }
+  .mic:disabled { opacity:.5; }
+  .or { color:var(--ink-3); margin:16px 0 10px; font-size:16px; }
+  .file-btn { max-width:360px; margin:0 auto; }
 
-  /* TTS Sheet extras */
-  .sheet-sect-label {
-    font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:1.2px;
-    color:var(--ink-3); margin-bottom:10px;
-  }
-  .tts-sheet-voice-row { display:flex; flex-direction:column; gap:5px; }
-  .tts-sheet-key-row { display:flex; flex-direction:column; gap:5px; }
+  /* ── Progress ── */
+  .progress { display:none; margin-top:16px; text-align:right; }
+  .progress.on { display:block; }
+  .progress .lbl { font-size:17px; margin-bottom:6px; color:var(--ink-2); }
+  .bar { height:14px; background:var(--line); border-radius:8px; overflow:hidden; }
+  .bar div { height:100%; width:0; background:var(--brand); transition:width .3s; }
 
-  .modal-overlay {
-    position:fixed; inset:0; background:rgba(0,0,0,0.75);
-    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
-    z-index:500; display:flex; align-items:center; justify-content:center;
-    padding:16px; overflow-y:auto;
+  /* ── Text box ── */
+  .text-title { font-weight:700; margin:4px 2px 8px; display:flex; justify-content:space-between; align-items:baseline; }
+  .text-title .count { font-weight:400; font-size:15px; color:var(--ink-3); }
+  #transcript, #ttsText {
+    width:100%; min-height:220px; border:2px solid var(--line); border-radius:var(--radius);
+    background:var(--card); padding:16px; font-size:20px; line-height:1.7; resize:vertical; outline:none;
+    white-space:pre-wrap; overflow-y:auto; max-height:60vh;
   }
-  .modal-overlay.hidden { display:none; }
-  .modal-box {
-    background:var(--surface); border:1px solid var(--border-2);
-    width:100%; max-width:460px; border-radius:var(--r-xl);
-    padding:22px; box-shadow:0 24px 64px rgba(0,0,0,0.5); margin:auto;
-    animation:pop-in 0.25s cubic-bezier(0.34,1.3,0.64,1);
-  }
-  @keyframes pop-in { from{opacity:0;transform:scale(0.93) translateY(12px)} to{opacity:1;transform:scale(1) translateY(0)} }
-  .modal-title { font-size:19px; font-weight:800; letter-spacing:-0.4px; margin-bottom:4px; }
-  .modal-sub { font-size:13px; color:var(--ink-2); margin-bottom:16px; line-height:1.5; }
-  .modal-divider {
-    display:flex; align-items:center; gap:10px; margin:14px 0 10px;
-  }
-  .modal-divider-line { flex:1; height:1px; background:var(--border); }
-  .modal-divider-txt { font-size:11px; color:var(--ink-3); font-weight:600; }
+  #transcript:focus { border-color:var(--brand); }
+  #ttsText:focus { border-color:var(--tts); }
+  #transcript:empty::before { content:attr(data-placeholder); color:var(--ink-3); }
+  #transcript .partial { color:var(--ink-3); }
+  .actions { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px; }
+  .actions .btn { flex-direction:column; gap:2px; font-size:15px; padding:10px 4px; min-height:72px; }
+  .actions .btn .ic { font-size:24px; }
 
-  /* =============================================================
-     RESPONSIVE
-  ============================================================= */
-  @media (min-width: 768px) {
-    :root { --topbar-h: 60px; }
-    .sidebar { display:flex; }
-    .action-bar { display:none; }
-    .tb-record-wrap { display:flex; }
-    .tb-actions-desktop { display:flex; }
-    /* Hide mobile-only things */
-    .mobile-settings-btn { display:none !important; }
-    /* Transcript */
-    .transcript-wrap { padding:24px 28px; }
-    #transcript { font-size:18px; min-height:400px; padding:22px 26px; }
-    .topbar { padding:0 18px; gap:10px; }
-    /* TTS desktop */
-    #ttsView { padding:20px 28px; gap:12px; }
-    .tts-wrap { max-width:720px; margin:0 auto; }
-    #ttsText { min-height:160px; font-size:16px; }
-    .tts-tab { font-size:13px; padding:8px 16px; }
-    .mode-btn { font-size:13px; padding:5px 15px; }
-    /* Hide mobile-only TTS bar on desktop */
-    .tts-engine-bar { display:none !important; }
-    /* Show desktop engine tabs */
-    .tts-eng-tabs { display:flex !important; }
+  /* ── Engine line ── */
+  .engine-line { text-align:center; color:var(--ink-3); font-size:15px; margin-top:16px; }
+
+  /* ── Message banner ── */
+  .msg { display:none; border-radius:14px; padding:14px 16px; margin-bottom:14px; font-size:17px; }
+  .msg.on { display:block; }
+  .msg.ok { background:var(--ok-soft); color:var(--ok); }
+  .msg.err { background:var(--err-soft); color:var(--err); }
+  .msg.info { background:var(--brand-soft); color:var(--brand); }
+
+  /* ── TTS ── */
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  @media (max-width:480px) { .row { grid-template-columns:1fr; } }
+  label.f { display:block; font-weight:500; margin-bottom:6px; }
+  select.f, input.f {
+    width:100%; border:2px solid var(--line); background:var(--card); border-radius:12px;
+    padding:12px; font-size:18px; min-height:54px;
   }
-  @media (max-width: 767px) {
-    /* Show mobile TTS engine bar */
-    .tts-engine-bar { display:flex !important; }
-    /* Hide desktop engine tabs on mobile */
-    .tts-eng-tabs { display:none !important; }
-    /* On mobile, tts settings card is more compact */
-    .tts-card { padding:12px; gap:9px; }
+  .speed { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .speed button { border:2px solid var(--line); background:var(--card); border-radius:12px; min-height:54px; font-size:16px; }
+  .speed button.on { border-color:var(--tts); background:var(--tts-soft); color:var(--tts); font-weight:700; }
+  audio { width:100%; margin-top:12px; display:none; }
+  audio.on { display:block; }
+
+  /* ── Dialog ── */
+  .overlay {
+    position:fixed; inset:0; background:rgba(10,15,30,.55); display:none; z-index:50;
+    align-items:flex-start; justify-content:center; padding:16px; overflow-y:auto;
   }
-  @media (min-width: 1024px) {
-    #transcript { max-width:780px; }
-    .transcript-wrap { align-items:center; }
-    #uploadProgress { max-width:780px; width:100%; }
-    .tts-wrap { max-width:780px; }
+  .overlay.on { display:flex; }
+  .dialog { background:var(--card); border-radius:22px; padding:22px 18px; width:100%; max-width:560px; margin:auto 0; }
+  .dialog h2 { margin:0 0 6px; font-size:24px; }
+  .dialog p.sub { margin:0 0 16px; color:var(--ink-2); }
+  .choice {
+    display:block; width:100%; text-align:right; border:2px solid var(--line); background:var(--card);
+    border-radius:16px; padding:16px; margin-bottom:10px;
   }
-  </style>
+  .choice:hover, .choice.on { border-color:var(--brand); background:var(--brand-soft); }
+  .choice b { display:block; font-size:20px; }
+  .choice span { color:var(--ink-2); font-size:16px; }
+  .choice .tag { display:inline-block; font-size:14px; background:var(--ok-soft); color:var(--ok); border-radius:8px; padding:0 8px; margin-inline-start:6px; }
+  .step { display:none; }
+  .step.on { display:block; }
+  .back { margin-bottom:10px; }
+  .hint { font-size:16px; color:var(--ink-2); margin:8px 0 14px; }
+  .hint a { color:var(--brand); }
+  .dialog .btn { margin-top:8px; }
+</style>
 </head>
-<body data-mode="stt">
+<body>
+<div class="page">
 
-<!-- ============================================================
-     STT SETUP MODAL
-============================================================ -->
-<div id="setupOverlay" class="modal-overlay">
-  <div class="modal-box">
-    <div class="modal-title">🎙️ הגדרת תמלול</div>
-    <div class="modal-sub">בחרו מנוע — כולם מוגדרים לעברית. מנועי ענן דורשים API Key.</div>
-
-    <div class="engine-grid" style="margin-bottom:14px;">
-      <div class="engine-opt active" id="opt-elevenlabs" onclick="selectEngine('elevenlabs')">
-        <div class="eo-icon">🧬</div>
-        <div class="eo-name">ElevenLabs</div>
-        <div class="eo-desc">מדויק לעברית</div>
-        <div class="eo-caps"><span class="cap cap-live">חי</span><span class="cap cap-file">קובץ</span></div>
-      </div>
-      <div class="engine-opt" id="opt-deepgram" onclick="selectEngine('deepgram')">
-        <div class="eo-icon">⚡</div>
-        <div class="eo-name">Deepgram</div>
-        <div class="eo-desc">שידור חי מהיר</div>
-        <div class="eo-caps"><span class="cap cap-live">חי</span><span class="cap cap-file">קובץ</span></div>
-      </div>
-      <div class="engine-opt" id="opt-chrome" onclick="selectEngine('chrome')">
-        <div class="eo-icon">🌐</div>
-        <div class="eo-name">Chrome Speech</div>
-        <div class="eo-desc">חינמי, he-IL</div>
-        <div class="eo-caps"><span class="cap cap-live">חי בלבד</span></div>
-      </div>
-      <div class="engine-opt" id="opt-openai" onclick="selectEngine('openai')">
-        <div class="eo-icon">🤖</div>
-        <div class="eo-name">OpenAI Whisper</div>
-        <div class="eo-desc">whisper-1, עברית</div>
-        <div class="eo-caps"><span class="cap cap-file">קובץ בלבד</span></div>
-      </div>
-      <div class="engine-opt" id="opt-ivrit" onclick="selectEngine('ivrit')">
-        <div class="eo-icon">🇮🇱</div>
-        <div class="eo-name">Ivrit.ai</div>
-        <div class="eo-desc">מודל ישראלי</div>
-        <div class="eo-caps"><span class="cap cap-file">קובץ בלבד</span></div>
-      </div>
-      <div class="engine-opt" id="opt-local" onclick="selectEngine('local')">
-        <div class="eo-icon">🏠</div>
-        <div class="eo-name">Whisper מקומי</div>
-        <div class="eo-desc">חינמי, בדפדפן</div>
-        <div class="eo-caps"><span class="cap cap-file">קובץ בלבד</span></div>
-      </div>
-      <div class="engine-opt" id="opt-azure" onclick="selectEngine('azure')">
-        <div class="eo-icon">☁️</div>
-        <div class="eo-name">Azure Speech</div>
-        <div class="eo-desc">Microsoft, he-IL</div>
-        <div class="eo-caps"><span class="cap cap-file">קובץ בלבד</span></div>
-      </div>
-      <div class="engine-opt" id="opt-gemini" onclick="selectEngine('gemini')">
-        <div class="eo-icon">✨</div>
-        <div class="eo-name">Gemini</div>
-        <div class="eo-desc">Google AI</div>
-        <div class="eo-caps"><span class="cap cap-file">קובץ בלבד</span></div>
-      </div>
-    </div>
-
-    <div id="localModelSection" style="display:none;margin-bottom:12px;">
-      <label class="f-label">🧠 גודל מודל Whisper</label>
-      <select id="localModelSizeOverlay" class="f-input" onchange="setLocalModelSize(this.value)">
-        <option value="tiny">Tiny (~40MB) — מהיר, דיוק נמוך</option>
-        <option value="small" selected>Small (~244MB) — איזון טוב ✅</option>
-        <option value="medium">Medium (~769MB) — דיוק גבוה, איטי</option>
-      </select>
-    </div>
-    <div id="azureRegionSection" style="display:none;margin-bottom:12px;">
-      <label class="f-label">🌍 אזור Azure</label>
-      <select id="azureRegionSelect" class="f-input" onchange="setAzureRegion(this.value)">
-        <option value="israelcentral">Israel Central 🇮🇱</option>
-        <option value="eastus">East US</option>
-        <option value="westeurope">West Europe</option>
-        <option value="francecentral">France Central</option>
-      </select>
-    </div>
-    <div id="keyInputSection" style="margin-bottom:16px;">
-      <label id="apiLabel" class="f-label">🔑 ElevenLabs API Key</label>
-      <input type="password" id="apiInput" class="f-input" placeholder="הדביקו מפתח כאן...">
-      <a id="apiLink" href="https://elevenlabs.io/app/settings/api-keys" target="_blank" class="f-hint">איפה מוצאים את המפתח?</a>
-    </div>
-    <button class="btn btn-primary" onclick="saveAndStart()">יאללה, נתחיל ▶</button>
-
-    <!-- Option to go to TTS without STT setup -->
-    <div class="modal-divider">
-      <div class="modal-divider-line"></div>
-      <div class="modal-divider-txt">או</div>
-      <div class="modal-divider-line"></div>
-    </div>
-    <button class="btn btn-ghost" onclick="goToTTSFromSetup()" style="margin-top:2px;">
-      🔊 עבור ישירות להקראה ←
-    </button>
+  <div class="tabs">
+    <button class="tab on" data-tab="stt" onclick="setTab('stt')"><span class="ic">🎤</span>לכתוב מדיבור</button>
+    <button class="tab" data-tab="tts" onclick="setTab('tts')"><span class="ic">🔊</span>להקריא טקסט</button>
   </div>
+
+  <div id="msg" class="msg" role="status"></div>
+
+  <!-- ═════════════ SPEECH TO TEXT ═════════════ -->
+  <section id="view-stt" class="view on">
+    <div class="card mic-area">
+      <div id="status" class="status">לחצו על הכפתור ודברו</div>
+      <button id="micBtn" class="mic" onclick="toggleRecording()" aria-label="להתחיל לדבר">
+        <span id="micIcon">🎤</span><small id="micText">להתחיל</small>
+      </button>
+      <div id="orLine" class="or">או</div>
+      <button id="fileBtn" class="btn file-btn" onclick="document.getElementById('fileIn').click()">📁 יש לי הקלטה — לתמלל קובץ</button>
+      <input type="file" id="fileIn" hidden accept="audio/*,video/*">
+      <div id="progress" class="progress">
+        <div id="progressLbl" class="lbl">מעבד...</div>
+        <div class="bar"><div id="progressBar"></div></div>
+      </div>
+    </div>
+
+    <div class="text-title">הטקסט שלכם <span class="count"><span id="wordCount">0</span> מילים</span></div>
+    <div id="transcript" contenteditable="true" dir="rtl" data-placeholder="כאן יופיע מה שאמרתם. אפשר גם לתקן כאן בעצמכם."></div>
+    <div class="actions">
+      <button class="btn" onclick="copyText()"><span class="ic">📋</span><span id="copyLbl">העתקה</span></button>
+      <button class="btn" onclick="downloadText()"><span class="ic">💾</span>שמירה</button>
+      <button class="btn" onclick="sendToTTS()"><span class="ic">🔊</span>הקראה</button>
+      <button class="btn btn-danger" onclick="clearText()"><span class="ic">🗑️</span>מחיקה</button>
+    </div>
+
+    <div class="engine-line">תמלול באמצעות: <b id="engineName"></b> · <button class="link" onclick="openSttSetup()">החלפה</button></div>
+  </section>
+
+  <!-- ═════════════ TEXT TO SPEECH ═════════════ -->
+  <section id="view-tts" class="view">
+    <div class="text-title">כתבו או הדביקו כאן טקסט <button class="link" onclick="loadTranscript()">להביא מהתמלול</button></div>
+    <textarea id="ttsText" placeholder="למשל: שלום, מה שלומך היום?"></textarea>
+
+    <div class="row">
+      <div>
+        <label class="f" for="ttsVoice">איזה קול?</label>
+        <select id="ttsVoice" class="f" onchange="localStorage.setItem('tts_voice_'+ttsEngine,this.value)"></select>
+      </div>
+      <div>
+        <label class="f">מהירות</label>
+        <div class="speed" id="speedBtns">
+          <button data-v="0.8" onclick="setSpeed(0.8)">איטי</button>
+          <button data-v="1" onclick="setSpeed(1)" class="on">רגיל</button>
+          <button data-v="1.25" onclick="setSpeed(1.25)">מהיר</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:16px;">
+      <button id="ttsPlayBtn" class="btn btn-tts" onclick="playTTS()">▶ להקריא</button>
+      <button id="ttsStopBtn" class="btn btn-tts" onclick="stopTTS()" style="display:none;">⏹ לעצור</button>
+    </div>
+    <audio id="ttsAudio" controls></audio>
+    <button id="ttsDlBtn" class="btn" onclick="downloadTTSAudio()" style="display:none;margin-top:10px;">💾 לשמור את ההקראה כקובץ</button>
+
+    <div class="engine-line">הקראה באמצעות: <b id="ttsEngineName"></b> · <button class="link" onclick="openTtsSetup()">החלפה</button></div>
+  </section>
 </div>
 
-<!-- ============================================================
-     SETTINGS SHEET (unified for STT and TTS on mobile)
-============================================================ -->
-<div class="sheet-backdrop" id="sheetBackdrop" onclick="closeSheet()"></div>
-<div class="settings-sheet" id="settingsSheet">
-  <div class="sheet-handle"></div>
-  <div class="sheet-head">
-    <div class="sheet-title" id="sheetTitle">⚙️ הגדרות תמלול</div>
-    <button class="icon-btn" onclick="closeSheet()" style="font-size:18px;">✕</button>
-  </div>
-
-  <!-- STT settings body -->
-  <div id="sttSheetBody" class="sheet-body">
-    <div>
-      <div class="sb-label">מנוע תמלול</div>
-      <div class="info-card" onclick="openSetup()">
-        <div class="ic-row">
-          <span id="engineBadgeSheet" class="ic-badge">ElevenLabs</span>
-          <span class="ic-action">החלפה ✎</span>
-        </div>
-        <div id="modelInfoSheet" class="model-info">מודל: <strong>scribe_v2_realtime</strong><br>שידור חי + קבצים</div>
-      </div>
-    </div>
-    <div id="apiKeyCardSheet" style="display:none;">
-      <div class="sb-label">מפתח API</div>
-      <div class="info-card no-hover">
-        <div class="key-row">
-          <code id="keyPreviewSheet" class="key-preview">••••••••</code>
-          <button class="icon-btn" onclick="toggleEye('Sheet')" style="font-size:15px;width:28px;height:28px;">👁️</button>
-        </div>
-      </div>
-    </div>
-    <div id="localModelCardSheet" style="display:none;">
-      <div class="sb-label">גודל מודל</div>
-      <select id="localModelSizeSheet" class="f-input" onchange="setLocalModelSize(this.value)">
-        <option value="tiny">Tiny (40MB)</option>
-        <option value="small">Small (244MB)</option>
-        <option value="medium">Medium (769MB)</option>
-      </select>
-      <div id="localModelNoteSheet" style="font-size:11px;color:var(--ink-2);margin-top:6px;line-height:1.4;"></div>
-    </div>
-    <div>
-      <div class="sb-label">תצוגה</div>
-      <button class="btn btn-ghost" onclick="toggleTheme()">🌗 מצב כהה / בהיר</button>
-    </div>
-  </div>
-
-  <!-- TTS settings body -->
-  <div id="ttsSheetBody" class="sheet-body" style="display:none;">
-    <div>
-      <div class="sheet-sect-label">מנוע הקראה</div>
-      <div class="engine-grid tts-engine-grid">
-        <div class="engine-opt" id="tts-opt-gemini" onclick="selectTTSEngineFromSheet('gemini')">
-          <div class="eo-icon">✨</div>
-          <div class="eo-name">Gemini</div>
-          <div class="eo-desc">Google AI</div>
-          <div class="eo-caps"><span class="cap cap-tts">עברית מצוינת</span></div>
-        </div>
-        <div class="engine-opt" id="tts-opt-elevenlabs" onclick="selectTTSEngineFromSheet('elevenlabs')">
-          <div class="eo-icon">🧬</div>
-          <div class="eo-name">ElevenLabs</div>
-          <div class="eo-desc">טבעי ביותר</div>
-          <div class="eo-caps"><span class="cap cap-tts">עברית מצוינת</span></div>
-        </div>
-        <div class="engine-opt" id="tts-opt-openai" onclick="selectTTSEngineFromSheet('openai')">
-          <div class="eo-icon">🤖</div>
-          <div class="eo-name">OpenAI</div>
-          <div class="eo-desc">GPT TTS</div>
-          <div class="eo-caps"><span class="cap cap-tts">תומך עברית</span></div>
-        </div>
-        <div class="engine-opt" id="tts-opt-azure" onclick="selectTTSEngineFromSheet('azure')">
-          <div class="eo-icon">☁️</div>
-          <div class="eo-name">Azure</div>
-          <div class="eo-desc">Microsoft</div>
-          <div class="eo-caps"><span class="cap cap-tts">עברית 🇮🇱</span></div>
-        </div>
-      </div>
-    </div>
-    <!-- Model row (shown for Gemini/OpenAI) -->
-    <div id="ttsSheetModelSection" style="display:none;">
-      <div class="sheet-sect-label">מודל</div>
-      <div class="chip-row" id="ttsSheetModelChips"></div>
-    </div>
-    <!-- Gemini key -->
-    <div id="ttsSheetGeminiKey" style="display:none;" class="tts-sheet-key-row">
-      <div class="sheet-sect-label">🔑 Gemini API Key</div>
-      <input type="password" id="ttsSheetGeminiKeyInput" class="f-input" placeholder="AIza..." dir="ltr"
-        oninput="saveTTSGeminiKeyFromSheet(this.value)">
-      <a href="https://aistudio.google.com/apikey" target="_blank" class="f-hint">aistudio.google.com/apikey</a>
-    </div>
-    <!-- Other engine key status -->
-    <div id="ttsSheetKeyStatus" style="display:none;" class="tts-sheet-key-row">
-      <div class="sheet-sect-label">מפתח API</div>
-      <div id="ttsSheetKeyStatusText" style="font-size:12px;font-weight:600;color:var(--ink-2);"></div>
-      <button id="ttsSheetKeyOpenSTT" onclick="openSetupFromTTSSheet()" class="btn btn-ghost" style="display:none;font-size:12px;padding:8px;">
-        🎙️ הגדר מפתח בהגדרות STT ←
+<!-- ═════════════ SPEECH-TO-TEXT SETUP DIALOG ═════════════ -->
+<div id="sttSetup" class="overlay">
+  <div class="dialog">
+    <div id="sttStep1" class="step on">
+      <h2>איך לתמלל?</h2>
+      <p class="sub">בוחרים פעם אחת. אפשר לשנות אחר כך בכל רגע.</p>
+      <button class="choice" onclick="chooseStt('zipformer')">
+        <b>🏠 חינם, במחשב שלי <span class="tag">מומלץ</span></b>
+        <span>בלי הרשמה ובלי מפתח. ההקלטה לא יוצאת מהמחשב. בפעם הראשונה יש הורדה חד־פעמית (בערך 72MB).</span>
+      </button>
+      <button class="choice" onclick="showSttStep(2)">
+        <b>☁️ בענן — דרך חברה חיצונית</b>
+        <span>צריך מפתח (קוד גישה) מהחברה. מתאים למי שכבר יש לו מפתח כזה.</span>
       </button>
     </div>
-    <div>
-      <div class="sb-label">תצוגה</div>
-      <button class="btn btn-ghost" onclick="toggleTheme()">🌗 מצב כהה / בהיר</button>
+
+    <div id="sttStep2" class="step">
+      <button class="link back" onclick="showSttStep(1)">→ חזרה</button>
+      <h2>איזו חברה?</h2>
+      <p class="sub">בחרו את החברה שיש לכם ממנה מפתח.</p>
+      <div id="cloudList"></div>
+    </div>
+
+    <div id="sttStep3" class="step">
+      <button class="link back" onclick="showSttStep(2)">→ חזרה</button>
+      <h2 id="keyTitle">הדביקו את המפתח</h2>
+      <p class="sub">המפתח נשמר רק בדפדפן שלכם, ונשלח רק לחברה עצמה.</p>
+      <input id="keyInput" class="f" type="password" dir="ltr" autocomplete="off" placeholder="הדביקו כאן את המפתח">
+      <div id="azureRegionBox" style="display:none;margin-top:10px;">
+        <label class="f" for="azureRegion">אזור Azure</label>
+        <select id="azureRegion" class="f">
+          <option value="israelcentral">Israel Central</option>
+          <option value="eastus">East US</option>
+          <option value="westeurope">West Europe</option>
+          <option value="francecentral">France Central</option>
+        </select>
+      </div>
+      <p class="hint">אין לכם מפתח? <a id="keyLink" target="_blank" rel="noopener">לחצו כאן כדי להשיג אחד</a></p>
+      <button class="btn btn-main" onclick="saveSttKey()">שמירה והתחלה</button>
     </div>
   </div>
 </div>
 
-<!-- ============================================================
-     APP SHELL — TOPBAR
-============================================================ -->
-<header class="topbar">
-
-  <!-- Mobile: single settings button (works for both modes) -->
-  <button class="icon-btn mobile-settings-btn" onclick="openCurrentSettings()" title="הגדרות" style="font-size:19px;">⚙️</button>
-
-  <!-- Logo -->
-  <div style="display:flex;align-items:center;gap:7px;flex-shrink:0;">
-    <div class="logo-mark" id="logoMark">🎙️</div>
-    <span class="logo-text">Pro עברית</span>
+<!-- ═════════════ TEXT-TO-SPEECH SETUP DIALOG ═════════════ -->
+<div id="ttsSetup" class="overlay">
+  <div class="dialog">
+    <div id="ttsStep1" class="step on">
+      <h2>הגדרת הקראה</h2>
+      <p class="sub">ההקראה נעשית דרך חברה חיצונית, וצריך מפתח (קוד גישה) ממנה. בחרו חברה:</p>
+      <div id="ttsList"></div>
+      <button class="btn" onclick="closeOverlay('ttsSetup')">סגירה</button>
+    </div>
+    <div id="ttsStep2" class="step">
+      <button class="link back" onclick="showTtsStep(1)">→ חזרה</button>
+      <h2 id="ttsKeyTitle">הדביקו את המפתח</h2>
+      <p class="sub">המפתח נשמר רק בדפדפן שלכם, ונשלח רק לחברה עצמה.</p>
+      <input id="ttsKeyInput" class="f" type="password" dir="ltr" autocomplete="off" placeholder="הדביקו כאן את המפתח">
+      <div id="ttsRegionBox" style="display:none;margin-top:10px;">
+        <label class="f" for="ttsRegion">אזור Azure</label>
+        <select id="ttsRegion" class="f">
+          <option value="israelcentral">Israel Central</option>
+          <option value="eastus">East US</option>
+          <option value="westeurope">West Europe</option>
+          <option value="francecentral">France Central</option>
+        </select>
+      </div>
+      <div id="ttsModelBox" style="margin-top:10px;">
+        <label class="f" for="ttsModel">איכות</label>
+        <select id="ttsModel" class="f"></select>
+      </div>
+      <div id="ttsStyleBox" style="margin-top:10px;">
+        <label class="f" for="ttsStyle">סגנון דיבור (לא חובה, באנגלית)</label>
+        <input id="ttsStyle" class="f" dir="ltr" placeholder="warmly / calmly / cheerfully">
+      </div>
+      <p class="hint">אין לכם מפתח? <a id="ttsKeyLink" target="_blank" rel="noopener">לחצו כאן כדי להשיג אחד</a></p>
+      <button class="btn btn-main" style="background:var(--tts);border-color:var(--tts);" onclick="saveTtsSetup()">שמירה</button>
+    </div>
   </div>
+</div>
 
-  <!-- Mode toggle — always prominent -->
-  <div class="mode-pill">
-    <button class="mode-btn m-stt active" id="modeSttBtn" onclick="setMode('stt')">🎙️ תמלול</button>
-    <button class="mode-btn m-tts"        id="modeTtsBtn" onclick="setMode('tts')">🔊 הקראה</button>
-  </div>
-
-  <!-- STT: status + visualizer (desktop only via flex container) -->
-  <div class="topbar-mid stt-only">
-    <div class="status-pill">
-      <div id="statusDot" class="s-dot"></div>
-      <span id="statusText" class="status-text">מוכן</span>
-    </div>
-    <div class="visualizer" id="audioVisualizer">
-      <div class="v-bar"></div><div class="v-bar"></div><div class="v-bar"></div>
-      <div class="v-bar"></div><div class="v-bar"></div><div class="v-bar"></div>
-      <div class="v-bar"></div><div class="v-bar"></div><div class="v-bar"></div>
-    </div>
-  </div>
-
-  <!-- TTS spacer -->
-  <div class="tts-only" style="flex:1;"></div>
-
-  <!-- STT: desktop record + upload (hidden on mobile via CSS) -->
-  <div class="tb-record-wrap stt-only" id="tbRecordWrap">
-    <button id="recordBtn" class="tb-btn tb-primary" onclick="handleRecordClick()">
-      <span id="recordIcon">🎤</span><span id="recordText">הקלטה</span>
-    </button>
-    <button id="desktopUploadBtn" class="tb-btn tb-ghost" onclick="document.getElementById('fileIn').click()">
-      📤 קובץ
-    </button>
-  </div>
-
-  <!-- STT: desktop action icons (hidden on mobile via CSS, NO inline style) -->
-  <div class="tb-actions-desktop stt-only">
-    <button class="icon-btn" onclick="sendToTTS()" title="שלח להקראה">🔊</button>
-    <button class="icon-btn" onclick="copyText()" title="העתקה">📋</button>
-    <button class="icon-btn" onclick="downloadText()" title="הורדה">💾</button>
-    <button class="icon-btn" onclick="clearText()" title="מחיקה" style="color:var(--danger);">🗑️</button>
-  </div>
-
-  <!-- Theme toggle (always visible) -->
-  <button class="icon-btn" onclick="toggleTheme()" title="ערכת נושא" style="font-size:15px;flex-shrink:0;">🌗</button>
-</header>
-
-<div class="app-body">
-
-  <!-- STT SIDEBAR (desktop only) -->
-  <aside class="sidebar stt-only">
-    <div class="sb-head">
-      <div class="sb-logo">
-        <div class="logo-mark" style="width:28px;height:28px;font-size:13px;">🎙️</div>
-        STT Pro
-      </div>
-    </div>
-    <div class="sb-section">
-      <div class="sb-label">מנוע תמלול</div>
-      <div class="info-card" onclick="openSetup()">
-        <div class="ic-row">
-          <span id="engineBadge" class="ic-badge">ElevenLabs</span>
-          <span class="ic-action">החלפה ✎</span>
-        </div>
-        <div id="modelInfo" class="model-info">מודל: <strong>scribe_v2_realtime</strong><br>שידור חי + קבצים</div>
-      </div>
-      <div id="apiKeyCard" style="display:none;">
-        <div class="key-row">
-          <code id="keyPreview" class="key-preview">••••••••</code>
-          <button class="icon-btn" onclick="toggleEye('')" style="font-size:14px;width:26px;height:26px;">👁️</button>
-        </div>
-      </div>
-    </div>
-    <div class="sb-section" id="uploadCard" style="display:none;">
-      <div class="sb-label">העלאת קובץ</div>
-      <button class="btn btn-ghost" onclick="document.getElementById('fileIn').click()">📤 בחרו קובץ שמע</button>
-      <input type="file" id="fileIn" hidden accept="audio/*">
-    </div>
-    <div class="sb-section" id="localModelCard" style="display:none;">
-      <div class="sb-label">גודל מודל Whisper</div>
-      <select id="localModelSizeSidebar" class="f-input" onchange="setLocalModelSize(this.value)" style="font-size:13px;">
-        <option value="tiny">Tiny (40MB)</option>
-        <option value="small">Small (244MB) ✅</option>
-        <option value="medium">Medium (769MB)</option>
-      </select>
-      <div id="localModelNote" style="font-size:11px;color:var(--ink-2);margin-top:6px;line-height:1.4;"></div>
-    </div>
-    <div class="sb-section" style="margin-top:auto;border-top:1px solid var(--border);">
-      <div class="sb-label">סטטיסטיקות</div>
-      <div class="sb-stats">
-        <div class="sb-stat"><div class="sn" id="wordCount">0</div><div class="sl">מילים</div></div>
-        <div class="sb-stat"><div class="sn" id="timer">00:00</div><div class="sl">זמן</div></div>
-      </div>
-    </div>
-  </aside>
-
-  <!-- MAIN CONTENT -->
-  <div class="app-main">
-
-    <!-- ── STT VIEW ──────────────────────────────────────── -->
-    <div id="sttView">
-      <div class="transcript-wrap">
-        <div id="transcript" contenteditable="true" dir="rtl"></div>
-        <div id="uploadProgress">
-          <div class="prog-header">
-            <span id="progressLabel">מעבד קובץ...</span>
-            <span id="progressPercent">0%</span>
-          </div>
-          <div class="prog-track"><div id="progressBar"></div></div>
-        </div>
-      </div>
-      <!-- Mobile action bar -->
-      <div class="action-bar" id="mobileActionBar">
-        <button id="mobileRecordBtn" class="ab-btn ab-record" onclick="handleRecordClick()">
-          <span id="mobileRecordIcon">🎤</span>
-          <span id="mobileRecordText">הקלטה</span>
-        </button>
-        <button id="mobileUploadBtn" class="ab-btn ab-upload" onclick="document.getElementById('fileIn2').click()">
-          <span class="ab-icon">📤</span> קובץ
-        </button>
-        <input type="file" id="fileIn2" hidden accept="audio/*">
-        <div class="ab-sep"></div>
-        <div class="ab-stats">
-          <div class="sn" id="wordCountMobile">0</div>
-          <div class="sl">מילים</div>
-        </div>
-        <div class="ab-stats">
-          <div class="sn" id="timerMobile">00:00</div>
-          <div class="sl">זמן</div>
-        </div>
-        <div class="ab-sep"></div>
-        <button class="ab-btn" onclick="sendToTTS()" title="הקרא">
-          <span class="ab-icon">🔊</span>
-          <span>הקרא</span>
-        </button>
-        <button class="ab-btn" onclick="copyText()" title="העתקה">
-          <span class="ab-icon">📋</span>
-          <span>העתק</span>
-        </button>
-        <button class="ab-btn" onclick="downloadText()" title="הורדה">
-          <span class="ab-icon">💾</span>
-          <span>הורד</span>
-        </button>
-        <button class="ab-btn" onclick="clearText()" title="מחיקה" style="color:var(--danger);">
-          <span class="ab-icon">🗑️</span>
-          <span>נקה</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- ── TTS VIEW ──────────────────────────────────────── -->
-    <div id="ttsView">
-      <div class="tts-wrap">
-
-        <!-- Desktop: engine tabs -->
-        <div class="tts-eng-tabs">
-          <button class="tts-tab active" data-eng="gemini"     onclick="selectTTSEngine('gemini')">✨ Gemini</button>
-          <button class="tts-tab"        data-eng="elevenlabs" onclick="selectTTSEngine('elevenlabs')">🧬 ElevenLabs</button>
-          <button class="tts-tab"        data-eng="openai"     onclick="selectTTSEngine('openai')">🤖 OpenAI</button>
-          <button class="tts-tab"        data-eng="azure"      onclick="selectTTSEngine('azure')">☁️ Azure</button>
-        </div>
-
-        <!-- Mobile: compact engine indicator (tap to open settings sheet) -->
-        <div class="tts-engine-bar" id="ttsEngineBar" onclick="openCurrentSettings()">
-          <div class="teb-info">
-            <span class="teb-eng" id="ttsEngineBarLabel">✨ Gemini</span>
-            <span class="teb-dot">·</span>
-            <span class="teb-model" id="ttsEngineBarModel">Flash</span>
-            <span class="teb-dot" id="ttsEngineBarVoiceDot">·</span>
-            <span class="teb-voice" id="ttsEngineBarVoice">Kore</span>
-          </div>
-          <span class="teb-btn">⚙️ שנה</span>
-        </div>
-
-        <!-- Settings card (always present) -->
-        <div class="tts-card" id="ttsSettingsCard">
-          <!-- Model chips (Gemini/OpenAI) -->
-          <div id="ttsModelRow" style="display:none;">
-            <div class="tts-lbl" style="margin-bottom:6px;">מודל</div>
-            <div class="chip-row" id="ttsModelChips"></div>
-          </div>
-          <!-- Voice + speed -->
-          <div class="tts-row">
-            <div class="tts-field">
-              <label class="tts-lbl" for="ttsVoice">קול</label>
-              <select id="ttsVoice" class="tts-sel" onchange="updateTTSEngineBar()"></select>
-            </div>
-            <div class="spd-row">
-              <span class="spd-lbl">מהירות</span>
-              <input type="range" id="ttsSpd" class="spd-range" min="0.5" max="2.0" step="0.1" value="1.0"
-                oninput="document.getElementById('ttsSpdVal').textContent=parseFloat(this.value).toFixed(1)+'×'">
-              <span class="spd-val" id="ttsSpdVal">1.0×</span>
-            </div>
-          </div>
-          <!-- Style (Gemini) -->
-          <div id="ttsStyleRow" style="display:none;">
-            <label class="tts-lbl" for="ttsStyle" style="margin-bottom:5px;display:block;">
-              🎭 הוראות דיבור <span style="font-weight:400;color:var(--ink-3)">(אופציונלי)</span>
-            </label>
-            <input type="text" id="ttsStyle" class="tts-inp" dir="ltr"
-              placeholder='cheerfully / warmly / calmly / dramatically'>
-          </div>
-          <!-- Key status (elevenlabs/openai/azure) -->
-          <div class="tts-key-row" id="ttsKeyRow">
-            <span id="ttsKeyStatus"></span>
-            <span id="ttsKeySetLink" class="key-set-link" onclick="openSetup()" style="display:none;">הגדר מפתח ב-STT ←</span>
-          </div>
-          <!-- Gemini key -->
-          <div id="ttsGeminiKeyRow" style="display:none;">
-            <label class="tts-lbl" style="margin-bottom:5px;display:block;">🔑 Gemini API Key</label>
-            <input type="password" id="ttsGeminiKey" class="tts-inp" placeholder="AIza..." dir="ltr"
-              oninput="saveTTSGeminiKey(this.value)">
-            <a href="https://aistudio.google.com/apikey" target="_blank"
-               style="font-size:11px;color:var(--tts);margin-top:4px;display:block;">aistudio.google.com/apikey</a>
-          </div>
-        </div>
-
-        <!-- Text area -->
-        <div>
-          <div class="tts-text-header">
-            <label class="tts-text-lbl" for="ttsText">📝 הטקסט להקראה</label>
-            <button class="from-transcript-btn" onclick="loadTranscript()">📋 מהתמליל</button>
-          </div>
-          <textarea id="ttsText" rows="6" placeholder="הכנס כאן את הטקסט שתרצה להקריא..."></textarea>
-          <div class="tts-char"><span id="ttsCharCount">0</span> תווים</div>
-        </div>
-
-        <!-- Actions -->
-        <div class="tts-actions">
-          <button class="btn-play" id="ttsPlayBtn" onclick="playTTS()">▶&nbsp; השמע</button>
-          <button class="btn-stop" id="ttsStopBtn" onclick="stopTTS()" style="display:none;">⏹&nbsp; עצור</button>
-          <button class="btn-dl"   id="ttsDlBtn"   onclick="downloadTTSAudio()" style="display:none;">💾&nbsp; הורד</button>
-        </div>
-
-        <!-- Status + player -->
-        <div class="tts-status" id="ttsStatusMsg"></div>
-        <audio id="ttsAudio" controls></audio>
-
-      </div>
-    </div>
-
-  </div><!-- /.app-main -->
-</div><!-- /.app-body -->
-
-<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
 <script>
 /* ============================================================
-   STT ENGINE DEFINITIONS
+   ENGINE DEFINITIONS
 ============================================================ */
-const ENGINE_DEFS = {
-  elevenlabs: {
-    name:'ElevenLabs', realtime:true, file:true, needsKey:true,
-    keyLabel:'🔑 ElevenLabs API Key',
-    keyLink:'https://elevenlabs.io/app/settings/api-keys',
-    keyLinkText:'elevenlabs.io — הגדרות API',
-    placeholder:'sk-...', lsKey:'elevenlabs_api_key',
-    modelInfo:'מודל: <strong>scribe_v2_realtime</strong><br>שידור חי + קבצים · עברית מצוינת'
-  },
-  deepgram: {
-    name:'Deepgram', realtime:true, file:true, needsKey:true,
-    keyLabel:'🔑 Deepgram API Key',
-    keyLink:'https://console.deepgram.com/',
-    keyLinkText:'console.deepgram.com',
-    placeholder:'abc123...', lsKey:'deepgram_api_key',
-    modelInfo:'מודל: <strong>nova-3</strong> · language=he<br>שידור חי + קבצים'
-  },
-  chrome: {
-    name:'Chrome Speech', realtime:true, file:false, needsKey:false,
-    modelInfo:'מנוע: <strong>Web Speech API</strong> · lang=he-IL<br>שידור חי בלבד · חינמי'
-  },
-  openai: {
-    name:'OpenAI Whisper', realtime:false, file:true, needsKey:true,
-    keyLabel:'🔑 OpenAI API Key',
-    keyLink:'https://platform.openai.com/api-keys',
-    keyLinkText:'platform.openai.com/api-keys',
-    placeholder:'sk-...', lsKey:'openai_api_key',
-    modelInfo:'מודל: <strong>whisper-1</strong> · language=he<br>קבצים בלבד'
-  },
-  ivrit: {
-    name:'Ivrit.ai', realtime:false, file:true, needsKey:true,
-    keyLabel:'🔑 HuggingFace Token',
-    keyLink:'https://huggingface.co/settings/tokens',
-    keyLinkText:'huggingface.co/settings/tokens',
-    placeholder:'hf_...', lsKey:'ivrit_api_key',
-    modelInfo:'מודל: <strong>whisper-large-v3-turbo</strong><br>קבצים בלבד · ספציפי לעברית'
-  },
-  local: {
-    name:'Whisper מקומי', realtime:false, file:true, needsKey:false,
-    modelInfo:'מנוע: <strong>Xenova/Whisper</strong> · language=hebrew<br>קבצים בלבד · מקומי בדפדפן'
-  },
-  azure: {
-    name:'Azure Speech', realtime:false, file:true, needsKey:true,
-    keyLabel:'🔑 Azure Speech API Key',
-    keyLink:'https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices',
-    keyLinkText:'portal.azure.com → Speech Services',
-    placeholder:'מפתח Azure...', lsKey:'azure_api_key',
-    modelInfo:'מנוע: <strong>Azure Speech-to-Text</strong> · locale=he-IL<br>קבצים בלבד'
-  },
-  gemini: {
-    name:'Gemini', realtime:false, file:true, needsKey:true,
-    keyLabel:'🔑 Google Gemini API Key',
-    keyLink:'https://aistudio.google.com/apikey',
-    keyLinkText:'aistudio.google.com/apikey',
-    placeholder:'AIza...', lsKey:'gemini_api_key',
-    modelInfo:'מנוע: <strong>gemini-flash-latest</strong><br>קבצים בלבד · פרשנות שמע'
-  }
-};
-const LOCAL_MODEL_NOTES = {
-  tiny:  'מהיר מאוד, זיכרון נמוך. מתאים לטקסט פשוט.',
-  small: 'הבחירה המאוזנת. דיוק טוב ומהירות סבירה.',
-  medium:'דיוק גבוה. דורש ~1.5GB RAM ועלול להיות איטי.'
+// Speech-to-text engines. `live` = microphone dictation, `file` = upload.
+const STT = {
+  zipformer: { name:'המחשב שלי (חינם)', live:true, file:true },
+  elevenlabs:{ name:'ElevenLabs', desc:'מדויק מאוד בעברית. דיבור חי וקבצים.', live:true, file:true,
+               lsKey:'elevenlabs_api_key', link:'https://elevenlabs.io/app/settings/api-keys' },
+  deepgram:  { name:'Deepgram', desc:'מהיר. דיבור חי וקבצים.', live:true, file:true,
+               lsKey:'deepgram_api_key', link:'https://console.deepgram.com/' },
+  gemini:    { name:'Gemini (גוגל)', desc:'יש מסלול חינמי. קבצים בלבד.', live:false, file:true,
+               lsKey:'gemini_api_key', link:'https://aistudio.google.com/apikey' },
+  openai:    { name:'OpenAI', desc:'קבצים בלבד.', live:false, file:true,
+               lsKey:'openai_api_key', link:'https://platform.openai.com/api-keys' },
+  ivrit:     { name:'Ivrit.ai', desc:'מודל ישראלי. קבצים בלבד.', live:false, file:true,
+               lsKey:'ivrit_api_key', link:'https://huggingface.co/settings/tokens' },
+  azure:     { name:'Azure (מיקרוסופט)', desc:'קבצים בלבד.', live:false, file:true,
+               lsKey:'azure_api_key', link:'https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices' },
+  chrome:    { name:'Chrome (גוגל)', desc:'בלי מפתח, רק בדפדפן כרום. דיבור חי בלבד.', live:true, file:false }
 };
 
-/* ============================================================
-   TTS ENGINE DEFINITIONS  (browser engine removed — no Hebrew support)
-============================================================ */
-const TTS_DEFS = {
+// Text-to-speech engines (all need an API key; keys are shared with STT).
+const TTS = {
   gemini: {
-    lsKey: 'gemini_api_key',
-    models: [
-      { id:'gemini-2.5-flash-preview-tts', label:'Flash ⚡ (מהיר)' },
-      { id:'gemini-2.5-pro-preview-tts',   label:'Pro 🌟 (איכות גבוהה)' }
-    ],
-    defaultModel: 'gemini-2.5-flash-preview-tts',
-    voices: [
-      { id:'Kore',    label:'Kore — יציב, ברור' },
-      { id:'Puck',    label:'Puck — אנרגטי' },
-      { id:'Charon',  label:'Charon — מידעי' },
-      { id:'Aoede',   label:'Aoede — קליל' },
-      { id:'Fenrir',  label:'Fenrir — נלהב' },
-      { id:'Achird',  label:'Achird — ידידותי' },
-      { id:'Sulafat', label:'Sulafat — חם' },
-      { id:'Zephyr',  label:'Zephyr — בהיר' },
-      { id:'Leda',    label:'Leda — צעיר' },
-      { id:'Orus',    label:'Orus — נחרץ' }
-    ],
-    hasStyle: true,
-    label: '✨ Gemini'
-  },
-  elevenlabs: {
-    lsKey: 'elevenlabs_api_key',
-    models: null,
-    voices: [
-      { id:'21m00Tcm4TlvDq8ikWAM', label:'Rachel — נשי, טבעי' },
-      { id:'EXAVITQu4vr4xnSDxMaL', label:'Bella — נשי, רך' },
-      { id:'MF3mGyEYCl7XYWbV9V6O', label:'Elli — נשי, חיובי' },
-      { id:'ErXwobaYiN019PkySvjV',  label:'Antoni — גברי, נעים' },
-      { id:'TxGEqnHWrfWFTfGW9XjX',  label:'Josh — גברי, עמוק' },
-      { id:'pNInz6obpgDQGcFmaJgB',  label:'Adam — גברי, ברור' }
-    ],
-    hasStyle: false,
-    label: '🧬 ElevenLabs'
-  },
-  openai: {
-    lsKey: 'openai_api_key',
-    models: [
-      { id:'tts-1',           label:'tts-1 ⚡' },
-      { id:'tts-1-hd',        label:'tts-1-hd 🔊' },
-      { id:'gpt-4o-mini-tts', label:'gpt-4o-mini-tts ⭐' }
-    ],
-    defaultModel: 'tts-1',
-    voices: [
-      { id:'nova',    label:'Nova — נשי, טבעי (מומלץ לעברית)' },
-      { id:'shimmer', label:'Shimmer — נשי, עדין' },
-      { id:'alloy',   label:'Alloy — ניטרלי' },
-      { id:'echo',    label:'Echo — גברי, ברור' },
-      { id:'fable',   label:'Fable — נעים' },
-      { id:'onyx',    label:'Onyx — גברי, עמוק' }
-    ],
-    hasStyle: false,
-    label: '🤖 OpenAI'
+    name:'Gemini (גוגל)', desc:'יש מסלול חינמי. קולות טבעיים.', lsKey:'gemini_api_key',
+    link:'https://aistudio.google.com/apikey', hasStyle:true,
+    models:[{ id:'gemini-2.5-flash-preview-tts', label:'רגילה (מהיר)' }, { id:'gemini-2.5-pro-preview-tts', label:'גבוהה (איטי יותר)' }],
+    voices:[
+      { id:'Kore', label:'Kore — יציב וברור' }, { id:'Puck', label:'Puck — אנרגטי' },
+      { id:'Charon', label:'Charon — רציני' }, { id:'Aoede', label:'Aoede — קליל' },
+      { id:'Fenrir', label:'Fenrir — נלהב' }, { id:'Achird', label:'Achird — ידידותי' },
+      { id:'Sulafat', label:'Sulafat — חם' }, { id:'Zephyr', label:'Zephyr — בהיר' },
+      { id:'Leda', label:'Leda — צעיר' }, { id:'Orus', label:'Orus — נחרץ' }
+    ]
   },
   azure: {
-    lsKey: 'azure_api_key',
-    models: null,
-    voices: [
-      { id:'he-IL-HilaNeural', label:'הילה — נשי, עברית ישראלית 🇮🇱' },
-      { id:'he-IL-AvriNeural', label:'אברי — גברי, עברית ישראלית 🇮🇱' }
-    ],
-    hasStyle: false,
-    label: '☁️ Azure'
+    name:'Azure (מיקרוסופט)', desc:'קולות בעברית ישראלית.', lsKey:'azure_api_key',
+    link:'https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices', needsRegion:true,
+    voices:[{ id:'he-IL-HilaNeural', label:'הילה — אישה' }, { id:'he-IL-AvriNeural', label:'אברי — גבר' }]
+  },
+  elevenlabs: {
+    name:'ElevenLabs', desc:'קולות טבעיים מאוד.', lsKey:'elevenlabs_api_key',
+    link:'https://elevenlabs.io/app/settings/api-keys',
+    voices:[
+      { id:'21m00Tcm4TlvDq8ikWAM', label:'Rachel — אישה, טבעי' }, { id:'EXAVITQu4vr4xnSDxMaL', label:'Bella — אישה, רך' },
+      { id:'MF3mGyEYCl7XYWbV9V6O', label:'Elli — אישה, חיובי' }, { id:'ErXwobaYiN019PkySvjV', label:'Antoni — גבר, נעים' },
+      { id:'TxGEqnHWrfWFTfGW9XjX', label:'Josh — גבר, עמוק' }, { id:'pNInz6obpgDQGcFmaJgB', label:'Adam — גבר, ברור' }
+    ]
+  },
+  openai: {
+    name:'OpenAI', desc:'', lsKey:'openai_api_key', link:'https://platform.openai.com/api-keys',
+    models:[{ id:'tts-1', label:'רגילה (מהיר)' }, { id:'tts-1-hd', label:'גבוהה' }, { id:'gpt-4o-mini-tts', label:'הכי טבעית' }],
+    voices:[
+      { id:'nova', label:'Nova — אישה, טבעי' }, { id:'shimmer', label:'Shimmer — אישה, עדין' },
+      { id:'alloy', label:'Alloy — ניטרלי' }, { id:'echo', label:'Echo — גבר, ברור' },
+      { id:'fable', label:'Fable — נעים' }, { id:'onyx', label:'Onyx — גבר, עמוק' }
+    ]
   }
 };
 
 /* ============================================================
    STATE
 ============================================================ */
-let appMode        = 'stt';
-let isRecording    = false;
-let apiKey         = '';
-let selectedEngine = localStorage.getItem('el_engine') || 'elevenlabs';
-let localModelSize = localStorage.getItem('el_local_model_size') || 'small';
-let azureRegion    = localStorage.getItem('azure_region') || 'israelcentral';
-let mediaRecorder, socket, timerInterval, seconds = 0, transcriber = null, recognition;
-let lastFinalText  = '';
-let chromeLastFinalIdx = -1;  // Fix: track last processed Chrome result index
+let sttEngine = localStorage.getItem('el_engine');
+if (sttEngine && !STT[sttEngine]) sttEngine = 'zipformer'; // engines removed in the redesign
+let ttsEngine = TTS[localStorage.getItem('tts_engine')] ? localStorage.getItem('tts_engine') : 'gemini';
+let ttsSpeed = 1;
+let pendingStt = null, pendingTts = null;           // provider being set up in a dialog
+let isRecording = false, busy = false;
+let mediaRecorder = null, socket = null, recognition = null, chromeLastFinalIdx = -1;
+let timerInterval = null, seconds = 0;
+let finalText = localStorage.getItem('stt_text') || ''; // saved transcript survives refresh
+let ttsBlobUrl = null, ttsExt = 'mp3';
 
-let ttsEngine = localStorage.getItem('tts_engine') || 'gemini';
-let ttsModel  = '';
-let ttsBlobUrl = null;
-
-/* ============================================================
-   MODE SWITCHING
-============================================================ */
-function setMode(mode) {
-  appMode = mode;
-  document.body.setAttribute('data-mode', mode);
-  document.getElementById('modeSttBtn').classList.toggle('active', mode === 'stt');
-  document.getElementById('modeTtsBtn').classList.toggle('active', mode === 'tts');
-  document.getElementById('logoMark').textContent = mode === 'stt' ? '🎙️' : '🔊';
-  if (mode === 'tts') {
-    stopRecording();
-    selectTTSEngine(ttsEngine);
-  }
-}
-
-function goToTTSFromSetup() {
-  document.getElementById('setupOverlay').classList.add('hidden');
-  setMode('tts');
-}
+const $ = (id) => document.getElementById(id);
+const keyOf = (def) => (def && def.lsKey ? localStorage.getItem(def.lsKey) || '' : '');
 
 /* ============================================================
-   SETTINGS — UNIFIED OPENER
+   GENERAL UI
 ============================================================ */
-function openCurrentSettings() {
-  if (appMode === 'stt') {
-    openSTTSheet();
+function setTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === tab));
+  $('view-stt').classList.toggle('on', tab === 'stt');
+  $('view-tts').classList.toggle('on', tab === 'tts');
+  hideMsg();
+  if (tab === 'tts' && !keyOf(TTS[ttsEngine])) openTtsSetup();
+}
+
+// Plain-language message banner at the top. kind: ok | err | info.
+let msgTimer = null;
+function showMsg(text, kind = 'info', ms = 0) {
+  const el = $('msg');
+  el.textContent = text; el.className = 'msg on ' + kind;
+  el.scrollIntoView({ block:'nearest', behavior:'smooth' });
+  clearTimeout(msgTimer);
+  if (ms) msgTimer = setTimeout(hideMsg, ms);
+}
+function hideMsg() { $('msg').className = 'msg'; }
+
+function openOverlay(id) { $(id).classList.add('on'); }
+function closeOverlay(id) { $(id).classList.remove('on'); }
+
+/* ============================================================
+   SPEECH-TO-TEXT SETUP
+============================================================ */
+function openSttSetup() {
+  if (isRecording || busy) { showMsg('אפשר להחליף אחרי שהתמלול הנוכחי ייגמר.', 'info', 4000); return; }
+  const list = $('cloudList'); list.innerHTML = '';
+  Object.entries(STT).filter(([id]) => id !== 'zipformer').forEach(([id, d]) => {
+    const b = document.createElement('button');
+    b.className = 'choice' + (id === sttEngine ? ' on' : '');
+    b.innerHTML = `<b>${d.name}</b><span>${d.desc}</span>`;
+    b.onclick = () => (d.lsKey ? showKeyStep(id) : chooseStt(id));
+    list.appendChild(b);
+  });
+  showSttStep(1);
+  openOverlay('sttSetup');
+}
+function showSttStep(n) { [1,2,3].forEach(i => $('sttStep' + i).classList.toggle('on', i === n)); }
+function showKeyStep(id) {
+  pendingStt = id;
+  const d = STT[id];
+  $('keyTitle').textContent = `הדביקו את המפתח של ${d.name}`;
+  $('keyInput').value = keyOf(d);
+  $('keyLink').href = d.link;
+  $('azureRegionBox').style.display = id === 'azure' ? '' : 'none';
+  $('azureRegion').value = localStorage.getItem('azure_region') || 'israelcentral';
+  showSttStep(3);
+  setTimeout(() => $('keyInput').focus(), 50);
+}
+function saveSttKey() {
+  const key = $('keyInput').value.trim();
+  if (!key) { $('keyInput').focus(); $('keyInput').style.borderColor = 'var(--err)'; return; }
+  $('keyInput').style.borderColor = '';
+  localStorage.setItem(STT[pendingStt].lsKey, key);
+  if (pendingStt === 'azure') localStorage.setItem('azure_region', $('azureRegion').value);
+  chooseStt(pendingStt);
+}
+function chooseStt(id) {
+  sttEngine = id;
+  localStorage.setItem('el_engine', id);
+  closeOverlay('sttSetup');
+  refreshSttUI();
+  showMsg(id === 'zipformer' ? 'מוכן! לחצו על המיקרופון ודברו.' : `מוכן! התמלול ייעשה דרך ${STT[id].name}.`, 'ok', 4000);
+}
+
+// Show only the buttons the chosen engine supports.
+function refreshSttUI() {
+  const d = STT[sttEngine] || STT.zipformer;
+  $('engineName').textContent = d.name;
+  $('micBtn').style.display = d.live ? '' : 'none';
+  $('fileBtn').style.display = d.file ? '' : 'none';
+  $('orLine').style.display = d.live && d.file ? '' : 'none';
+  $('fileBtn').classList.toggle('btn-main', !d.live);
+  if (!isRecording && !busy) setStatus(d.live ? 'לחצו על הכפתור ודברו' : 'בחרו קובץ הקלטה לתמלול');
+}
+
+function setStatus(text, rec = false) {
+  $('status').textContent = text;
+  $('status').classList.toggle('rec', rec);
+}
+
+/* ============================================================
+   TRANSCRIPT BOX
+============================================================ */
+// Final text is kept in `finalText`; the not-yet-final part is shown grey.
+function appendTranscript(text, isFinal) {
+  text = (text || '').trim();
+  if (isFinal) {
+    if (text) finalText += (finalText && !/\s$/.test(finalText) ? ' ' : '') + text;
+    renderTranscript('');
   } else {
-    openTTSSheet();
+    renderTranscript(text);
   }
 }
-
-function openSTTSheet() {
-  document.getElementById('sheetTitle').textContent = '⚙️ הגדרות תמלול';
-  document.getElementById('sttSheetBody').style.display = '';
-  document.getElementById('ttsSheetBody').style.display = 'none';
-  document.getElementById('settingsSheet').classList.add('open');
-  document.getElementById('sheetBackdrop').classList.add('open');
-}
-
-function openTTSSheet() {
-  document.getElementById('sheetTitle').textContent = '⚙️ הגדרות הקראה';
-  document.getElementById('sttSheetBody').style.display = 'none';
-  document.getElementById('ttsSheetBody').style.display = '';
-  // Mark current engine
-  document.querySelectorAll('#ttsSheetBody .engine-opt').forEach(o => {
-    o.classList.toggle('active', o.id === 'tts-opt-' + ttsEngine);
-  });
-  // Populate model chips in sheet
-  updateTTSSheetModelChips();
-  // Key status in sheet
-  updateTTSSheetKeyStatus();
-  document.getElementById('settingsSheet').classList.add('open');
-  document.getElementById('sheetBackdrop').classList.add('open');
-}
-
-function updateTTSSheetModelChips() {
-  const def = TTS_DEFS[ttsEngine];
-  const sec = document.getElementById('ttsSheetModelSection');
-  const chips = document.getElementById('ttsSheetModelChips');
-  if (def && def.models) {
-    sec.style.display = '';
-    chips.innerHTML = '';
-    def.models.forEach(m => {
-      const btn = document.createElement('button');
-      btn.className = 'chip' + (m.id === ttsModel ? ' active' : '');
-      btn.textContent = m.label;
-      btn.dataset.model = m.id;
-      btn.onclick = () => {
-        selectTTSModel(m.id);
-        chips.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.model === m.id));
-        updateTTSEngineBar();
-      };
-      chips.appendChild(btn);
-    });
-  } else {
-    sec.style.display = 'none';
+function renderTranscript(partial) {
+  const el = $('transcript');
+  el.textContent = finalText;
+  if (partial) {
+    const s = document.createElement('span');
+    s.className = 'partial'; s.textContent = (finalText ? ' ' : '') + partial;
+    el.appendChild(s);
   }
+  el.scrollTop = el.scrollHeight;
+  updateWordCount();
+  localStorage.setItem('stt_text', finalText);
 }
-
-function updateTTSSheetKeyStatus() {
-  const def = TTS_DEFS[ttsEngine];
-  const geminiRow = document.getElementById('ttsSheetGeminiKey');
-  const keyRow = document.getElementById('ttsSheetKeyStatus');
-  const keyText = document.getElementById('ttsSheetKeyStatusText');
-  const keyBtn = document.getElementById('ttsSheetKeyOpenSTT');
-
-  if (ttsEngine === 'gemini') {
-    geminiRow.style.display = '';
-    keyRow.style.display = 'none';
-    const saved = localStorage.getItem('gemini_api_key') || '';
-    document.getElementById('ttsSheetGeminiKeyInput').value = saved;
-  } else {
-    geminiRow.style.display = 'none';
-    keyRow.style.display = '';
-    const saved = def && def.lsKey ? localStorage.getItem(def.lsKey) : null;
-    if (saved) {
-      keyText.innerHTML = '<span class="key-ok">✅ מפתח שמור (••••' + saved.slice(-4) + ')</span>';
-      keyBtn.style.display = 'none';
-    } else {
-      keyText.innerHTML = '<span class="key-err">⚠️ מפתח לא הוגדר</span>';
-      keyBtn.style.display = '';
-    }
-  }
+// User edits in the box become the new final text.
+$('transcript').addEventListener('input', () => {
+  finalText = $('transcript').innerText;
+  localStorage.setItem('stt_text', finalText);
+  updateWordCount();
+});
+function updateWordCount() {
+  const t = $('transcript').textContent.trim();
+  $('wordCount').textContent = t ? t.split(/\s+/).length : 0;
 }
-
-function selectTTSEngineFromSheet(eng) {
-  selectTTSEngine(eng);
-  // Update sheet UI
-  document.querySelectorAll('#ttsSheetBody .engine-opt').forEach(o => {
-    o.classList.toggle('active', o.id === 'tts-opt-' + eng);
-  });
-  updateTTSSheetModelChips();
-  updateTTSSheetKeyStatus();
+function copyText() {
+  const t = $('transcript').innerText.trim();
+  if (!t) { showMsg('אין עדיין טקסט להעתיק.', 'info', 3000); return; }
+  navigator.clipboard.writeText(t).then(() => {
+    $('copyLbl').textContent = 'הועתק ✓';
+    showMsg('הטקסט הועתק. אפשר להדביק אותו בכל מקום (לחיצה ארוכה ← הדבקה).', 'ok', 4000);
+    setTimeout(() => $('copyLbl').textContent = 'העתקה', 2500);
+  }).catch(() => showMsg('ההעתקה לא הצליחה. סמנו את הטקסט והעתיקו ידנית.', 'err'));
 }
-
-function saveTTSGeminiKeyFromSheet(val) {
-  if (val.trim()) {
-    localStorage.setItem('gemini_api_key', val.trim());
-    if (ttsEngine === 'gemini') {
-      document.getElementById('ttsGeminiKey').value = val.trim();
-    }
-  }
+function downloadText() {
+  const t = $('transcript').innerText.trim();
+  if (!t) { showMsg('אין עדיין טקסט לשמור.', 'info', 3000); return; }
+  const blob = new Blob([t], { type:'text/plain;charset=utf-8' });
+  const a = Object.assign(document.createElement('a'), { href:URL.createObjectURL(blob), download:`תמלול-${new Date().toLocaleDateString('he-IL').replace(/\./g,'-')}.txt` });
+  a.click(); URL.revokeObjectURL(a.href);
+  showMsg('הקובץ נשמר בתיקיית ההורדות.', 'ok', 4000);
 }
-
-function openSetupFromTTSSheet() {
-  closeSheet();
-  setMode('stt');
-  openSetup();
+function clearText() {
+  if (!$('transcript').textContent.trim()) return;
+  if (!confirm('למחוק את כל הטקסט?')) return;
+  finalText = ''; renderTranscript('');
+}
+function sendToTTS() {
+  const t = $('transcript').innerText.trim();
+  if (!t) { showMsg('אין עדיין טקסט להקריא.', 'info', 3000); return; }
+  $('ttsText').value = t;
+  setTab('tts');
 }
 
 /* ============================================================
-   STT — SHEET / MODAL
+   RECORDING (live dictation)
 ============================================================ */
-function openSheet() {
-  document.getElementById('settingsSheet').classList.add('open');
-  document.getElementById('sheetBackdrop').classList.add('open');
+function toggleRecording() {
+  if (busy) return;
+  if (isRecording) stopRecording(); else startRecording();
 }
-function closeSheet() {
-  document.getElementById('settingsSheet').classList.remove('open');
-  document.getElementById('sheetBackdrop').classList.remove('open');
-}
-function openSetup() {
-  closeSheet();
-  document.getElementById('setupOverlay').classList.remove('hidden');
-  selectEngine(selectedEngine);
-}
-
-/* ============================================================
-   STT — ENGINE SELECT
-============================================================ */
-function selectEngine(e) {
-  selectedEngine = e;
-  document.querySelectorAll('.engine-opt[id^="opt-"]').forEach(o => o.classList.remove('active'));
-  const el = document.getElementById('opt-' + e);
-  if (el) el.classList.add('active');
-  const def = ENGINE_DEFS[e] || {};
-  document.getElementById('keyInputSection').style.display = def.needsKey ? '' : 'none';
-  if (def.needsKey) {
-    document.getElementById('apiLabel').textContent  = def.keyLabel;
-    document.getElementById('apiInput').placeholder  = def.placeholder;
-    document.getElementById('apiInput').value        = localStorage.getItem(def.lsKey) || '';
-    document.getElementById('apiLink').href          = def.keyLink;
-    document.getElementById('apiLink').textContent   = def.keyLinkText;
-  }
-  document.getElementById('localModelSection').style.display  = (e === 'local')  ? '' : 'none';
-  if (e === 'local') document.getElementById('localModelSizeOverlay').value = localModelSize;
-  document.getElementById('azureRegionSection').style.display = (e === 'azure')  ? '' : 'none';
-  if (e === 'azure') document.getElementById('azureRegionSelect').value = azureRegion;
-}
-
-function setLocalModelSize(size) {
-  localModelSize = size;
-  localStorage.setItem('el_local_model_size', size);
-  ['localModelSizeOverlay','localModelSizeSidebar','localModelSizeSheet'].forEach(id => {
-    const el = document.getElementById(id); if (el) el.value = size;
-  });
-  updateUI();
-}
-function setAzureRegion(region) {
-  azureRegion = region;
-  localStorage.setItem('azure_region', region);
-  updateUI();
-}
-
-function saveAndStart() {
-  const def    = ENGINE_DEFS[selectedEngine] || {};
-  const keyVal = document.getElementById('apiInput').value.trim();
-  if (def.needsKey && !keyVal) { alert('נא להזין מפתח API כדי להמשיך'); return; }
-  apiKey = keyVal;
-  if (def.lsKey) localStorage.setItem(def.lsKey, apiKey);
-  localStorage.setItem('el_api_key', apiKey);
-  localStorage.setItem('el_engine', selectedEngine);
-  document.getElementById('setupOverlay').classList.add('hidden');
-  updateUI();
-}
-
-/* ============================================================
-   STT — UPDATE UI
-============================================================ */
-function updateUI() {
-  const def = ENGINE_DEFS[selectedEngine] || {};
-  const { realtime, file, needsKey, name } = def;
-  if (def.lsKey) apiKey = localStorage.getItem(def.lsKey) || apiKey;
-
-  ['engineBadge','engineBadgeSheet'].forEach(id => {
-    const el = document.getElementById(id); if (el) el.textContent = name || selectedEngine;
-  });
-  let miText = def.modelInfo || '';
-  if (selectedEngine === 'azure') miText += ` · אזור: <strong>${azureRegion}</strong>`;
-  ['modelInfo','modelInfoSheet'].forEach(id => {
-    const el = document.getElementById(id); if (el) el.innerHTML = miText;
-  });
-
-  document.getElementById('apiKeyCard').style.display      = needsKey ? '' : 'none';
-  document.getElementById('apiKeyCardSheet').style.display = needsKey ? '' : 'none';
-
-  const showLocal = selectedEngine === 'local';
-  document.getElementById('localModelCard').style.display      = showLocal ? '' : 'none';
-  document.getElementById('localModelCardSheet').style.display = showLocal ? '' : 'none';
-  if (showLocal) {
-    ['localModelSizeSidebar','localModelSizeSheet'].forEach(id => {
-      const el = document.getElementById(id); if (el) el.value = localModelSize;
-    });
-    const note = LOCAL_MODEL_NOTES[localModelSize] || '';
-    ['localModelNote','localModelNoteSheet'].forEach(id => {
-      const el = document.getElementById(id); if (el) el.textContent = note;
-    });
-  }
-
-  document.getElementById('uploadCard').style.display = file ? '' : 'none';
-
-  const recBtn = document.getElementById('recordBtn');
-  const upBtn  = document.getElementById('desktopUploadBtn');
-  recBtn.disabled = !realtime; recBtn.style.display = realtime ? '' : 'none';
-  upBtn.disabled  = !file;    upBtn.style.display  = file    ? '' : 'none';
-  document.getElementById('mobileRecordBtn').style.display = realtime ? '' : 'none';
-  document.getElementById('mobileUploadBtn').style.display = file    ? '' : 'none';
-
-  updateKeyPreview();
-}
-
-function updateKeyPreview() {
-  const def = ENGINE_DEFS[selectedEngine] || {};
-  const k   = def.lsKey ? (localStorage.getItem(def.lsKey) || apiKey) : apiKey;
-  const masked = k ? '••••' + k.slice(-4) : '——';
-  ['keyPreview','keyPreviewSheet'].forEach(id => {
-    const el = document.getElementById(id); if (el) el.textContent = masked;
-  });
-}
-
-function toggleEye(suffix) {
-  const el  = document.getElementById('keyPreview' + suffix);
-  const def = ENGINE_DEFS[selectedEngine] || {};
-  const k   = def.lsKey ? (localStorage.getItem(def.lsKey) || apiKey) : apiKey;
-  el.textContent = el.textContent.includes('••••') ? (k || '——') : ('••••' + (k || '').slice(-4));
-}
-
-/* ============================================================
-   STT — RECORDING
-============================================================ */
-function handleRecordClick() {
-  if (isRecording) stopRecording();
-  else startRecording();
-}
-async function startRecording() {
-  if      (selectedEngine === 'elevenlabs') startElevenLabs();
-  else if (selectedEngine === 'deepgram')   startDeepgram();
-  else if (selectedEngine === 'chrome')     startChrome();
+function startRecording() {
+  hideMsg();
+  if (sttEngine === 'elevenlabs') startElevenLabs();
+  else if (sttEngine === 'deepgram') startDeepgram();
+  else if (sttEngine === 'chrome') startChrome();
+  else startZipformerLive();
 }
 function stopRecording() {
   isRecording = false;
-  if (socket)      socket.close();
-  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
-  if (recognition) { recognition.stop(); recognition = null; }
+  if (socket) { const s = socket; socket = null; s.close(); }
+  if (mediaRecorder) {
+    if (mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+    mediaRecorder.stream.getTracks().forEach(t => t.stop());
+    mediaRecorder = null;
+  }
+  if (recognition) { recognition.onend = null; recognition.stop(); recognition = null; }
+  stopZipformerMic();
   clearInterval(timerInterval);
-  updateStatus('מוכן', false);
   setRecordingUI(false);
+  refreshSttUI();
 }
-function setRecordingUI(active) {
-  const icon = active ? '⏹️' : '🎤', text = active ? 'עצור' : 'הקלטה';
-  ['recordIcon','mobileRecordIcon'].forEach(id => { const e=document.getElementById(id); if(e) e.textContent=icon; });
-  ['recordText','mobileRecordText'].forEach(id => { const e=document.getElementById(id); if(e) e.textContent=text; });
-  document.getElementById('recordBtn').classList.toggle('recording', active);
-  document.getElementById('mobileRecordBtn').classList.toggle('recording', active);
-  document.getElementById('audioVisualizer').classList.toggle('active', active);
+function setRecordingUI(on) {
+  $('micBtn').classList.toggle('rec', on);
+  $('micIcon').textContent = on ? '⏹' : '🎤';
+  $('micText').textContent = on ? 'לעצור' : 'להתחיל';
+  $('fileBtn').disabled = on;
 }
-
-/* ── ElevenLabs STT ──────────────────────────────────────── */
-async function startElevenLabs() {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    socket = new WebSocket(`wss://api.elevenlabs.io/v1/scribe/realtime?model=scribe_v2_realtime&api_key=${apiKey}`);
-    socket.onopen = () => {
-      isRecording = true; updateStatus('מקליט — ElevenLabs', true); startTimer();
-      mediaRecorder = new MediaRecorder(stream);
-      mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0 && socket.readyState === 1) socket.send(e.data); };
-      mediaRecorder.start(250); setRecordingUI(true);
-    };
-    socket.onmessage = (evt) => {
-      const d = JSON.parse(evt.data);
-      if (d.type === 'transcript' && d.transcript) appendTranscript(d.transcript, d.is_final);
-    };
-    socket.onerror = (e) => { console.error(e); stopRecording(); };
-    socket.onclose = () => { if (isRecording) stopRecording(); };
-  } catch { alert('שגיאה בגישה למיקרופון'); }
+function onRecordingStarted() {
+  isRecording = true; setRecordingUI(true);
+  seconds = 0; clearInterval(timerInterval);
+  const tick = () => {
+    const m = String(Math.floor(seconds / 60)).padStart(2, '0'), s = String(seconds % 60).padStart(2, '0');
+    setStatus(`🔴 מקשיב... דברו עכשיו (${m}:${s})`, true);
+    seconds++;
+  };
+  tick(); timerInterval = setInterval(tick, 1000);
+}
+function micError() {
+  showMsg('אין גישה למיקרופון. לחצו על סמל המנעול ליד כתובת האתר, ואשרו "מיקרופון".', 'err');
 }
 
-/* ── Deepgram STT ─────────────────────────────────────────── */
-async function startDeepgram() {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    socket = new WebSocket('wss://api.deepgram.com/v1/listen?model=nova-3&language=he&smart_format=true', ['token', apiKey]);
-    socket.onopen = () => {
-      isRecording = true; updateStatus('מקליט — Deepgram', true); startTimer();
-      mediaRecorder = new MediaRecorder(stream);
-      mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0 && socket.readyState === 1) socket.send(e.data); };
-      mediaRecorder.start(250); setRecordingUI(true);
-    };
-    socket.onmessage = (msg) => {
-      const d = JSON.parse(msg.data), text = d.channel?.alternatives?.[0]?.transcript;
-      if (text) appendTranscript(text, d.is_final);
-    };
-    socket.onclose = () => { if (isRecording) stopRecording(); };
-  } catch { alert('שגיאה בחיבור ל-Deepgram'); }
+/* ── ElevenLabs / Deepgram (live, over WebSocket) ── */
+async function startSocketEngine(url, protocols, name, parse) {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio:true }); } catch { micError(); return; }
+  setStatus('מתחבר...');
+  const ws = new WebSocket(url, protocols);
+  socket = ws;
+  ws.onopen = () => {
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0 && ws.readyState === 1) ws.send(e.data); };
+    mediaRecorder.start(250); onRecordingStarted();
+  };
+  ws.onmessage = (evt) => { const r = parse(JSON.parse(evt.data)); if (r) appendTranscript(r.text, r.final); };
+  ws.onerror = () => {
+    stream.getTracks().forEach(t => t.stop());
+    showMsg(`החיבור ל-${name} נכשל. ייתכן שהמפתח שגוי — לחצו "החלפה" למטה.`, 'err');
+    stopRecording();
+  };
+  ws.onclose = () => { if (socket === ws) stopRecording(); };
+}
+function startElevenLabs() {
+  startSocketEngine(`wss://api.elevenlabs.io/v1/scribe/realtime?model=scribe_v2_realtime&api_key=${keyOf(STT.elevenlabs)}`,
+    undefined, 'ElevenLabs', (d) => d.type === 'transcript' && d.transcript ? { text:d.transcript, final:d.is_final } : null);
+}
+function startDeepgram() {
+  startSocketEngine('wss://api.deepgram.com/v1/listen?model=nova-3&language=he&smart_format=true',
+    ['token', keyOf(STT.deepgram)], 'Deepgram', (d) => {
+      const text = d.channel?.alternatives?.[0]?.transcript;
+      return text ? { text, final:d.is_final } : null;
+    });
 }
 
-/* ── Chrome Web Speech (FIXED: no duplicate results) ────── */
+/* ── Chrome Web Speech (live) ── */
 function startChrome() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { alert('הדפדפן שלך לא תומך ב-Web Speech API. מומלץ Chrome.'); return; }
+  if (!SR) { showMsg('הדפדפן הזה לא תומך באפשרות הזו. פתחו את האתר בכרום, או לחצו "החלפה" ובחרו "חינם, במחשב שלי".', 'err'); return; }
   recognition = new SR();
-  recognition.lang = 'he-IL';
-  recognition.interimResults = true;
-  recognition.continuous = true;
-  chromeLastFinalIdx = -1; // Reset on new session
-
-  recognition.onstart = () => {
-    isRecording = true; updateStatus('מקליט — Chrome', true); startTimer(); setRecordingUI(true);
-  };
-
+  recognition.lang = 'he-IL'; recognition.interimResults = true; recognition.continuous = true;
+  chromeLastFinalIdx = -1;
+  recognition.onstart = () => { if (!isRecording) onRecordingStarted(); };
   recognition.onresult = (event) => {
     let interim = '';
-    // Process only results we haven't finalized yet
     for (let i = chromeLastFinalIdx + 1; i < event.results.length; i++) {
-      if (event.results[i].isFinal) {
-        appendTranscript(event.results[i][0].transcript + ' ', true);
-        chromeLastFinalIdx = i;
-      }
+      if (event.results[i].isFinal) { appendTranscript(event.results[i][0].transcript, true); chromeLastFinalIdx = i; }
     }
-    // Get the latest interim result (non-final)
     for (let i = event.results.length - 1; i > chromeLastFinalIdx; i--) {
-      if (!event.results[i].isFinal) {
-        interim = event.results[i][0].transcript;
-        break;
-      }
+      if (!event.results[i].isFinal) { interim = event.results[i][0].transcript; break; }
     }
     if (interim) appendTranscript(interim, false);
   };
-
   recognition.onerror = (e) => {
-    console.error(e.error);
+    if (e.error === 'not-allowed') micError();
     if (e.error !== 'no-speech') stopRecording();
   };
-
   recognition.onend = () => {
-    chromeLastFinalIdx = -1; // Reset for new session
-    if (isRecording && recognition) {
-      try { recognition.start(); } catch { stopRecording(); }
-    } else {
-      stopRecording();
-    }
+    chromeLastFinalIdx = -1;
+    if (isRecording && recognition) { try { recognition.start(); } catch { stopRecording(); } }
   };
+  try { recognition.start(); } catch { showMsg('לא הצלחנו להתחיל להקשיב. נסו שוב.', 'err'); }
+}
 
-  try { recognition.start(); } catch { alert('שגיאה בהפעלת הקלטה'); }
+/* ── On-device Hebrew (zipformer2-66m-streaming-he) ──
+   Runs the ivrit.ai Zipformer model inside a Web Worker
+   (zipformer-worker.js). Live mode captures the microphone with an
+   AudioWorklet and streams raw PCM to the worker; file mode decodes the
+   file to 16 kHz and feeds it in 10-second slices so progress can be shown.
+   The worker answers with final segments and a running partial text. */
+let zfWorker = null, zfReady = null, zfMic = null, zfFile = null;
+
+function getZipformer() {
+  if (zfReady) return zfReady;
+  zfWorker = new Worker('zipformer-worker.js', { type:'module' });
+  zfReady = new Promise((resolve, reject) => {
+    zfWorker.onmessage = (e) => {
+      const m = e.data;
+      if (m.type === 'ready') resolve();
+      else if (m.type === 'progress') setProgress(m.pct, `מוריד את מנוע התמלול (רק בפעם הראשונה): ${Math.round(m.pct)}%`);
+      else if (m.type === 'error') { reject(zfReported(m.message)); zfError(m.message); }
+      else zfOnText(m);
+    };
+    zfWorker.onerror = (e) => { e.preventDefault(); reject(zfReported(e.message)); zfError(e.message); };
+    zfWorker.postMessage({ type:'init' });
+  });
+  zfReady.catch(() => { zfReady = null; if (zfWorker) zfWorker.terminate(); zfWorker = null; });
+  return zfReady;
+}
+// An error the user was already told about (so callers don't report it twice).
+function zfReported(message) { return Object.assign(new Error(message), { reported:true }); }
+
+function zfOnText(m) {
+  m.finals.forEach(t => appendTranscript(t, true));
+  if (m.type === 'text') {
+    if (m.partial) appendTranscript(m.partial, false);
+    if (zfFile) setProgress(Math.min(99, (m.seconds / zfFile.duration) * 100), 'מתמלל... (הכול קורה במחשב שלכם)');
+  } else if (m.type === 'finished' && zfFile) {
+    zfFile.done();
+  }
+}
+function zfError(message) {
+  console.error('[zipformer]', message);
+  if (isRecording) stopRecording();
+  if (zfFile) zfFile.done();
+  hideProgress();
+  showMsg('התמלול במחשב נכשל. בדקו שיש חיבור לאינטרנט (בפעם הראשונה) ונסו שוב.', 'err');
+}
+
+async function startZipformerLive() {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio:{ channelCount:1, echoCancellation:true, noiseSuppression:true } }); }
+  catch { micError(); return; }
+  busy = true;
+  try {
+    setStatus('מכין... רגע אחד');
+    await getZipformer();
+    hideProgress();
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // Tiny AudioWorklet that forwards the raw microphone samples to the page.
+    const code = `registerProcessor('zf-tap', class extends AudioWorkletProcessor {
+      process(inputs) { const ch = inputs[0][0]; if (ch) this.port.postMessage(ch.slice(0)); return true; }
+    });`;
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type:'application/javascript' })));
+    const src = ctx.createMediaStreamSource(stream);
+    const tap = new AudioWorkletNode(ctx, 'zf-tap');
+    // Group the 128-sample blocks into ~100 ms messages for the worker.
+    let pending = [], count = 0;
+    tap.port.onmessage = (e) => {
+      pending.push(e.data); count += e.data.length;
+      if (count < ctx.sampleRate / 10) return;
+      const buf = new Float32Array(count); let off = 0;
+      pending.forEach(p => { buf.set(p, off); off += p.length; });
+      pending = []; count = 0;
+      zfWorker.postMessage({ type:'audio', samples:buf, rate:ctx.sampleRate }, [buf.buffer]);
+    };
+    src.connect(tap);
+    zfMic = { stream, ctx };
+    busy = false;
+    onRecordingStarted();
+  } catch (err) {
+    busy = false;
+    stream.getTracks().forEach(t => t.stop());
+    hideProgress(); refreshSttUI();
+    if (!err.reported) { console.error(err); showMsg('לא הצלחנו להתחיל להקשיב. נסו שוב.', 'err'); }
+  }
+}
+function stopZipformerMic() {
+  if (!zfMic) return;
+  zfMic.stream.getTracks().forEach(t => t.stop());
+  zfMic.ctx.close();
+  zfMic = null;
+  if (zfWorker) zfWorker.postMessage({ type:'finish' });
 }
 
 /* ============================================================
-   STT — FILE HANDLERS
+   FILE TRANSCRIPTION
 ============================================================ */
-function handleFile(file) {
-  if (!file) return;
-  const map = { local:transcribeLocal, ivrit:transcribeIvrit, openai:transcribeOpenAI, azure:transcribeAzure, gemini:transcribeGemini };
-  (map[selectedEngine] || transcribeCloud)(file);
-}
-document.getElementById('fileIn').onchange  = (e) => { handleFile(e.target.files[0]); e.target.value=''; };
-document.getElementById('fileIn2').onchange = (e) => { handleFile(e.target.files[0]); e.target.value=''; };
+$('fileIn').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) handleFile(f); };
 
-async function transcribeCloud(file) {
-  showProgress(true);
-  const fd = new FormData(); fd.append('file', file); fd.append('model','scribe_v2');
-  const url = selectedEngine === 'elevenlabs'
-    ? 'https://api.elevenlabs.io/v1/scribe'
-    : 'https://api.deepgram.com/v1/listen?model=nova-3&language=he&smart_format=true';
+async function handleFile(file) {
+  if (busy || isRecording) return;
+  hideMsg();
+  busy = true; $('micBtn').disabled = true; $('fileBtn').disabled = true;
+  setStatus('⏳ עובד על הקובץ — זה יכול לקחת קצת זמן');
   try {
-    const resp = await fetch(url, { method:'POST', headers:{'xi-api-key':apiKey,'Authorization':`Token ${apiKey}`}, body:fd });
-    const data = await resp.json();
-    const text = selectedEngine === 'elevenlabs' ? data.transcript : data.results.channels[0].alternatives[0].transcript;
-    appendTranscript(text, true);
-  } catch { alert('שגיאה בהעלאת הקובץ'); }
-  showProgress(false);
-}
-async function transcribeOpenAI(file) {
-  showProgress(true, 'שולח ל-OpenAI...');
-  const fd = new FormData(); fd.append('file',file); fd.append('model','whisper-1'); fd.append('language','he');
-  try {
-    const resp = await fetch('https://api.openai.com/v1/audio/transcriptions', { method:'POST', headers:{'Authorization':`Bearer ${apiKey}`}, body:fd });
-    const data = await resp.json();
-    if (data.text) appendTranscript(data.text, true); else alert('שגיאה: ' + (data.error?.message || 'לא התקבל טקסט'));
-  } catch { alert('שגיאה בתקשורת עם OpenAI'); }
-  showProgress(false);
-}
-async function transcribeIvrit(file) {
-  showProgress(true, 'מעלה ל-Ivrit.ai...');
-  const fd = new FormData(); fd.append('audio', file);
-  try {
-    const resp = await fetch('https://api.ivrit.ai/api/transcribe', { method:'POST', headers:{'Authorization':`Bearer ${apiKey}`}, body:fd });
-    const data = await resp.json();
-    if (data.text) appendTranscript(data.text, true); else alert('התמלול בביצוע או שחלה שגיאה');
-  } catch { alert('שגיאה בתקשורת עם Ivrit.ai'); }
-  showProgress(false);
-}
-async function transcribeAzure(file) {
-  showProgress(true, 'מעלה ל-Azure...');
-  try {
-    const url = `https://${azureRegion}.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2024-05-15-preview`;
-    const fd  = new FormData(); fd.append('audio', file);
-    fd.append('definition', JSON.stringify({ locales:['he-IL'], profanityFilterMode:'None' }));
-    const resp = await fetch(url, { method:'POST', headers:{'Ocp-Apim-Subscription-Key':apiKey}, body:fd });
-    const data = await resp.json();
-    if (data.combinedPhrases?.[0]) appendTranscript(data.combinedPhrases[0].text, true);
-    else alert('שגיאה בתמלול Azure');
-  } catch { alert('שגיאה בתקשורת עם Azure'); }
-  showProgress(false);
-}
-async function transcribeGemini(file) {
-  showProgress(true, 'מעבד עם Gemini...');
-  try {
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = async () => {
-      const base64Data = reader.result.split(',')[1];
-      const key = localStorage.getItem('gemini_api_key') || apiKey;
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${key}`;
-      const response = await fetch(url, {
-        method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ contents:[{ parts:[
-          { text:'אנא תמלל את קובץ השמע המצורף בדיוק מילה במילה. אל תוסיף פרשנות — רק תמליל.' },
-          { inline_data:{ mime_type:file.type, data:base64Data } }
-        ]}]})
-      });
-      const result = await response.json();
-      if (result.candidates?.[0]?.content?.parts?.[0]?.text)
-        appendTranscript(result.candidates[0].content.parts[0].text, true);
-      else {
-        console.error(result);
-        alert('שגיאה בתמלול Gemini: ' + (result.error?.message || 'לא התקבלו תוצאות'));
-      }
-      showProgress(false);
-    };
-  } catch { alert('שגיאה בתקשורת עם Gemini'); showProgress(false); }
-}
-async function transcribeLocal(file) {
-  showProgress(true, 'טוען מודל Whisper (פעם ראשונה עשויה לקחת זמן)...');
-  try {
-    const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');
-    if (!transcriber || transcriber._modelId !== `Xenova/whisper-${localModelSize}`) {
-      updateStatus('טוען מודל...', true);
-      transcriber = await pipeline('automatic-speech-recognition', `Xenova/whisper-${localModelSize}`, {
-        progress_callback: (p) => { if (p.status === 'progress') updateProgress(p.progress, `טוען: ${Math.round(p.progress)}%`); }
-      });
-      transcriber._modelId = `Xenova/whisper-${localModelSize}`;
+    const run = { zipformer:transcribeZipformer, elevenlabs:transcribeCloud, deepgram:transcribeCloud,
+                  openai:transcribeOpenAI, ivrit:transcribeIvrit, azure:transcribeAzure, gemini:transcribeGemini }[sttEngine];
+    await run(file);
+    showMsg('הקובץ תומלל. הטקסט מופיע למטה.', 'ok', 5000);
+  } catch (err) {
+    if (!err.reported) {
+      console.error(err);
+      showMsg('התמלול לא הצליח. ' + (err.message || '') + (STT[sttEngine].lsKey ? ' ייתכן שהמפתח שגוי — לחצו "החלפה" למטה.' : ''), 'err');
     }
-    updateStatus('מעבד...', true); updateProgress(0, 'מנתח שמע...');
-    const audioData = await readAudioAsFloat32(file);
-    const output    = await transcriber(audioData, { language:'hebrew', task:'transcribe', chunk_length_s:30, stride_length_s:5 });
-    appendTranscript(output.text, true); updateStatus('מוכן', false);
-  } catch (err) { console.error(err); alert('שגיאה בתמלול מקומי. וודאו שיש מספיק זיכרון RAM.'); }
-  showProgress(false);
+  }
+  busy = false; $('micBtn').disabled = false; $('fileBtn').disabled = false;
+  hideProgress(); refreshSttUI();
+}
+
+async function transcribeZipformer(file) {
+  setProgress(0, 'מכין...');
+  await getZipformer();
+  setProgress(0, 'קורא את הקובץ...');
+  const audio = await readAudioAsFloat32(file);
+  await new Promise((resolve) => {
+    zfFile = { duration:audio.length / 16000, done:() => { zfFile = null; resolve(); } };
+    const slice = 16000 * 10;
+    for (let i = 0; i < audio.length; i += slice) {
+      zfWorker.postMessage({ type:'audio', samples:audio.slice(i, i + slice), rate:16000 });
+    }
+    zfWorker.postMessage({ type:'finish' });
+  });
 }
 async function readAudioAsFloat32(file) {
-  const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-  const buf = await ctx.decodeAudioData(await file.arrayBuffer());
-  return buf.getChannelData(0);
+  const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate:16000 });
+  try {
+    const buf = await ctx.decodeAudioData(await file.arrayBuffer());
+    return buf.getChannelData(0);
+  } catch {
+    throw new Error('לא הצלחנו לקרוא את הקובץ. ודאו שזה קובץ שמע או וידאו.');
+  } finally { ctx.close(); }
 }
 
-/* ============================================================
-   STT — HELPERS
-============================================================ */
-function appendTranscript(text, isFinal) {
-  const el = document.getElementById('transcript');
-  if (isFinal) { lastFinalText += text + ' '; el.textContent = lastFinalText; }
-  else el.textContent = lastFinalText + text;
-  const words = el.textContent.trim() ? el.textContent.trim().split(/\s+/).length : 0;
-  ['wordCount','wordCountMobile'].forEach(id => { const e=document.getElementById(id); if(e) e.textContent=words; });
-  el.scrollTop = el.scrollHeight;
+// Parse a JSON response; throw an Error with the provider's message on failure.
+async function readJson(resp) {
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(data.error?.message || data.detail?.message || data.message || `(שגיאה ${resp.status})`);
+  return data;
 }
-function updateStatus(txt, active) {
-  document.getElementById('statusText').textContent = txt;
-  document.getElementById('statusDot').className = 's-dot ' + (active ? (isRecording ? 'recording' : 'active') : '');
+
+async function transcribeCloud(file) {
+  setProgress(30, 'שולח את הקובץ...');
+  const key = keyOf(STT[sttEngine]);
+  const fd = new FormData(); fd.append('file', file); fd.append('model', 'scribe_v2');
+  const url = sttEngine === 'elevenlabs'
+    ? 'https://api.elevenlabs.io/v1/scribe'
+    : 'https://api.deepgram.com/v1/listen?model=nova-3&language=he&smart_format=true';
+  const data = await readJson(await fetch(url, { method:'POST', headers:{ 'xi-api-key':key, 'Authorization':`Token ${key}` }, body:fd }));
+  appendTranscript(sttEngine === 'elevenlabs' ? data.transcript : data.results.channels[0].alternatives[0].transcript, true);
 }
-function startTimer() {
-  seconds = 0; clearInterval(timerInterval);
-  timerInterval = setInterval(() => {
-    seconds++;
-    const m = Math.floor(seconds/60).toString().padStart(2,'0');
-    const s = (seconds%60).toString().padStart(2,'0');
-    const t = `${m}:${s}`;
-    ['timer','timerMobile'].forEach(id => { const e=document.getElementById(id); if(e) e.textContent=t; });
-  }, 1000);
+async function transcribeOpenAI(file) {
+  setProgress(30, 'שולח את הקובץ...');
+  const fd = new FormData(); fd.append('file', file); fd.append('model', 'whisper-1'); fd.append('language', 'he');
+  const data = await readJson(await fetch('https://api.openai.com/v1/audio/transcriptions', { method:'POST', headers:{ 'Authorization':`Bearer ${keyOf(STT.openai)}` }, body:fd }));
+  appendTranscript(data.text, true);
 }
-function showProgress(show, label = 'מעבד קובץ...') {
-  document.getElementById('uploadProgress').style.display = show ? '' : 'none';
-  document.getElementById('progressLabel').textContent = label;
-  if (!show) updateProgress(0);
+async function transcribeIvrit(file) {
+  setProgress(30, 'שולח את הקובץ...');
+  const fd = new FormData(); fd.append('audio', file);
+  const data = await readJson(await fetch('https://api.ivrit.ai/api/transcribe', { method:'POST', headers:{ 'Authorization':`Bearer ${keyOf(STT.ivrit)}` }, body:fd }));
+  if (!data.text) throw new Error('לא התקבל טקסט.');
+  appendTranscript(data.text, true);
 }
-function updateProgress(pct, label) {
-  document.getElementById('progressBar').style.width = pct + '%';
-  document.getElementById('progressPercent').textContent = Math.round(pct) + '%';
-  if (label) document.getElementById('progressLabel').textContent = label;
+async function transcribeAzure(file) {
+  setProgress(30, 'שולח את הקובץ...');
+  const region = localStorage.getItem('azure_region') || 'israelcentral';
+  const url = `https://${region}.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2024-05-15-preview`;
+  const fd = new FormData(); fd.append('audio', file);
+  fd.append('definition', JSON.stringify({ locales:['he-IL'], profanityFilterMode:'None' }));
+  const data = await readJson(await fetch(url, { method:'POST', headers:{ 'Ocp-Apim-Subscription-Key':keyOf(STT.azure) }, body:fd }));
+  if (!data.combinedPhrases?.[0]) throw new Error('לא התקבל טקסט.');
+  appendTranscript(data.combinedPhrases[0].text, true);
 }
-function copyText() {
-  navigator.clipboard.writeText(document.getElementById('transcript').textContent).then(() => {
-    document.querySelectorAll('[onclick="copyText()"]').forEach(btn => {
-      const orig = btn.innerHTML; btn.innerHTML = '✅';
-      setTimeout(() => btn.innerHTML = orig, 2000);
-    });
+async function transcribeGemini(file) {
+  setProgress(30, 'שולח את הקובץ...');
+  const base64Data = await new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result.split(',')[1]); r.onerror = reject;
+    r.readAsDataURL(file);
   });
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${keyOf(STT.gemini)}`;
+  const result = await readJson(await fetch(url, {
+    method:'POST', headers:{ 'Content-Type':'application/json' },
+    body:JSON.stringify({ contents:[{ parts:[
+      { text:'אנא תמלל את קובץ השמע המצורף בדיוק מילה במילה. אל תוסיף פרשנות — רק תמליל.' },
+      { inline_data:{ mime_type:file.type, data:base64Data } }
+    ] }] })
+  }));
+  const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) throw new Error('לא התקבל טקסט.');
+  appendTranscript(text, true);
 }
-function downloadText() {
-  const blob = new Blob([document.getElementById('transcript').textContent], { type:'text/plain;charset=utf-8' });
-  const a = Object.assign(document.createElement('a'), { href:URL.createObjectURL(blob), download:`transcription-${Date.now()}.txt` });
-  a.click(); URL.revokeObjectURL(a.href);
+
+function setProgress(pct, label) {
+  $('progress').classList.add('on');
+  $('progressBar').style.width = pct + '%';
+  if (label) $('progressLbl').textContent = label;
 }
-function clearText() {
-  if (!confirm('למחוק את כל הטקסט?')) return;
-  document.getElementById('transcript').textContent = '';
-  lastFinalText = '';
-  ['wordCount','wordCountMobile'].forEach(id => { const e=document.getElementById(id); if(e) e.textContent='0'; });
-}
-function toggleTheme() {
-  const isLight = document.body.getAttribute('data-theme') === 'light';
-  document.body.setAttribute('data-theme', isLight ? 'dark' : 'light');
-  localStorage.setItem('el_theme', isLight ? 'dark' : 'light');
-}
-function sendToTTS() {
-  const text = document.getElementById('transcript').textContent.trim();
-  if (!text) { alert('אין טקסט בתמליל'); return; }
-  setMode('tts');
-  document.getElementById('ttsText').value = text;
-  updateTTSCharCount();
-}
+function hideProgress() { $('progress').classList.remove('on'); $('progressBar').style.width = '0'; }
 
 /* ============================================================
-   TTS — ENGINE SELECT
+   TEXT-TO-SPEECH SETUP
 ============================================================ */
-function selectTTSEngine(eng) {
-  ttsEngine = eng;
-  localStorage.setItem('tts_engine', eng);
-
-  // Update desktop tabs
-  document.querySelectorAll('.tts-tab').forEach(b => b.classList.toggle('active', b.dataset.eng === eng));
-
-  const def = TTS_DEFS[eng];
-
-  /* Model chips (desktop) */
-  const modelRow   = document.getElementById('ttsModelRow');
-  const modelChips = document.getElementById('ttsModelChips');
-  if (def.models) {
-    modelRow.style.display = '';
-    modelChips.innerHTML = '';
-    ttsModel = def.defaultModel || def.models[0].id;
-    def.models.forEach(m => {
-      const btn = document.createElement('button');
-      btn.className = 'chip' + (m.id === ttsModel ? ' active' : '');
-      btn.textContent = m.label;
-      btn.dataset.model = m.id;
-      btn.onclick = () => { selectTTSModel(m.id); updateTTSEngineBar(); };
-      modelChips.appendChild(btn);
-    });
-  } else {
-    modelRow.style.display = 'none';
-    ttsModel = '';
-  }
-
-  /* Voice select */
-  const voiceSel = document.getElementById('ttsVoice');
-  voiceSel.innerHTML = '';
-  (def.voices || []).forEach(v => {
-    const o = document.createElement('option');
-    o.value = v.id; o.textContent = v.label;
-    voiceSel.appendChild(o);
+function openTtsSetup() {
+  const list = $('ttsList'); list.innerHTML = '';
+  Object.entries(TTS).forEach(([id, d]) => {
+    const b = document.createElement('button');
+    b.className = 'choice' + (id === ttsEngine && keyOf(d) ? ' on' : '');
+    b.innerHTML = `<b>${d.name}${keyOf(d) ? ' <span class="tag">יש מפתח</span>' : ''}</b><span>${d.desc}</span>`;
+    b.onclick = () => showTtsKeyStep(id);
+    list.appendChild(b);
   });
-
-  /* Style row */
-  document.getElementById('ttsStyleRow').style.display = def.hasStyle ? '' : 'none';
-
-  /* Key handling */
-  document.getElementById('ttsGeminiKeyRow').style.display = (eng === 'gemini') ? '' : 'none';
-  if (eng === 'gemini') {
-    const savedKey = localStorage.getItem('gemini_api_key') || '';
-    document.getElementById('ttsGeminiKey').value = savedKey;
+  showTtsStep(1);
+  openOverlay('ttsSetup');
+}
+function showTtsStep(n) { [1,2].forEach(i => $('ttsStep' + i).classList.toggle('on', i === n)); }
+function showTtsKeyStep(id) {
+  pendingTts = id;
+  const d = TTS[id];
+  $('ttsKeyTitle').textContent = `המפתח של ${d.name}`;
+  $('ttsKeyInput').value = keyOf(d);
+  $('ttsKeyLink').href = d.link;
+  $('ttsRegionBox').style.display = d.needsRegion ? '' : 'none';
+  $('ttsRegion').value = localStorage.getItem('azure_region') || 'israelcentral';
+  $('ttsModelBox').style.display = d.models ? '' : 'none';
+  if (d.models) {
+    $('ttsModel').innerHTML = d.models.map(m => `<option value="${m.id}">${m.label}</option>`).join('');
+    $('ttsModel').value = localStorage.getItem('tts_model_' + id) || d.models[0].id;
   }
-
-  const keyRow    = document.getElementById('ttsKeyRow');
-  const keyStatus = document.getElementById('ttsKeyStatus');
-  const keyLink   = document.getElementById('ttsKeySetLink');
-
-  if (eng === 'gemini') {
-    keyRow.style.display = 'none';
-  } else {
-    keyRow.style.display = '';
-    const savedKey = def.lsKey ? localStorage.getItem(def.lsKey) : null;
-    if (savedKey) {
-      keyStatus.innerHTML = '<span class="key-ok">✅ מפתח שמור (••••' + savedKey.slice(-4) + ')</span>';
-      keyLink.style.display = 'none';
-    } else {
-      keyStatus.innerHTML = '<span class="key-err">⚠️ מפתח לא הוגדר</span>';
-      keyLink.style.display = '';
-      keyLink.textContent = 'הגדר ב-הגדרות STT ←';
-    }
-  }
-
-  updateTTSSpeedState();
-  updateTTSEngineBar();
+  $('ttsStyleBox').style.display = d.hasStyle ? '' : 'none';
+  $('ttsStyle').value = localStorage.getItem('tts_style') || '';
+  showTtsStep(2);
 }
-
-function selectTTSModel(modelId) {
-  ttsModel = modelId;
-  document.querySelectorAll('#ttsModelChips .chip').forEach(c =>
-    c.classList.toggle('active', c.dataset.model === modelId));
-  updateTTSSpeedState();
-  updateTTSEngineBar();
+function saveTtsSetup() {
+  const d = TTS[pendingTts], key = $('ttsKeyInput').value.trim();
+  if (!key) { $('ttsKeyInput').focus(); $('ttsKeyInput').style.borderColor = 'var(--err)'; return; }
+  $('ttsKeyInput').style.borderColor = '';
+  localStorage.setItem(d.lsKey, key);
+  if (d.needsRegion) localStorage.setItem('azure_region', $('ttsRegion').value);
+  if (d.models) localStorage.setItem('tts_model_' + pendingTts, $('ttsModel').value);
+  if (d.hasStyle) localStorage.setItem('tts_style', $('ttsStyle').value.trim());
+  ttsEngine = pendingTts;
+  localStorage.setItem('tts_engine', ttsEngine);
+  closeOverlay('ttsSetup');
+  refreshTtsUI();
+  showMsg('מוכן! כתבו טקסט ולחצו "להקריא".', 'ok', 4000);
 }
-
-function updateTTSSpeedState() {
-  const noSpd = ttsModel === 'gpt-4o-mini-tts';
-  document.getElementById('ttsSpd').disabled = noSpd;
-  document.getElementById('ttsSpdVal').style.opacity = noSpd ? '0.4' : '1';
+function refreshTtsUI() {
+  const d = TTS[ttsEngine];
+  $('ttsEngineName').textContent = d.name;
+  $('ttsVoice').innerHTML = d.voices.map(v => `<option value="${v.id}">${v.label}</option>`).join('');
+  const saved = localStorage.getItem('tts_voice_' + ttsEngine);
+  if (saved && d.voices.some(v => v.id === saved)) $('ttsVoice').value = saved;
 }
-
-function saveTTSGeminiKey(val) {
-  if (val.trim()) localStorage.setItem('gemini_api_key', val.trim());
-}
-
-/* Update mobile engine indicator bar */
-function updateTTSEngineBar() {
-  const def = TTS_DEFS[ttsEngine];
-  if (!def) return;
-
-  document.getElementById('ttsEngineBarLabel').textContent = def.label || ttsEngine;
-
-  // Model label
-  const modelEl = document.getElementById('ttsEngineBarModel');
-  const modelDotEl = document.getElementById('ttsEngineBarVoiceDot');
-  if (def.models && ttsModel) {
-    const m = def.models.find(x => x.id === ttsModel);
-    modelEl.textContent = m ? m.label.split(' ')[0] : '';
-    modelEl.style.display = '';
-    // show dot before model
-    const dotEls = document.querySelectorAll('.teb-dot');
-    if (dotEls[0]) dotEls[0].style.display = '';
-  } else {
-    modelEl.textContent = '';
-    modelEl.style.display = 'none';
-    // hide first dot
-    const dotEls = document.querySelectorAll('.teb-dot');
-    if (dotEls[0]) dotEls[0].style.display = 'none';
-  }
-
-  // Voice label
-  const voiceSel = document.getElementById('ttsVoice');
-  const voiceEl = document.getElementById('ttsEngineBarVoice');
-  if (voiceSel.options.length > 0) {
-    const label = voiceSel.options[voiceSel.selectedIndex]?.text || '';
-    voiceEl.textContent = label.split(' — ')[0] || label.split('(')[0].trim();
-  }
-}
-
-/* ============================================================
-   TTS — TEXT AREA
-============================================================ */
-document.getElementById('ttsText').addEventListener('input', updateTTSCharCount);
-document.getElementById('ttsVoice').addEventListener('change', updateTTSEngineBar);
-function updateTTSCharCount() {
-  document.getElementById('ttsCharCount').textContent = document.getElementById('ttsText').value.length;
+function setSpeed(v) {
+  ttsSpeed = v;
+  document.querySelectorAll('#speedBtns button').forEach(b => b.classList.toggle('on', +b.dataset.v === v));
 }
 function loadTranscript() {
-  const text = document.getElementById('transcript').textContent.trim();
-  if (!text) { showTTSStatus('⚠️ אין תמליל — תמלל קודם!', false); return; }
-  document.getElementById('ttsText').value = text;
-  updateTTSCharCount();
-  document.getElementById('ttsText').focus();
+  const t = $('transcript').innerText.trim();
+  if (!t) { showMsg('עדיין אין תמלול. עברו ללשונית "לכתוב מדיבור" קודם.', 'info', 4000); return; }
+  $('ttsText').value = t;
 }
 
 /* ============================================================
-   TTS — PLAY DISPATCHER
+   TEXT-TO-SPEECH PLAYBACK
 ============================================================ */
 async function playTTS() {
-  const text = document.getElementById('ttsText').value.trim();
-  if (!text) { showTTSStatus('⚠️ אין טקסט להקראה', false); return; }
-  stopTTS();
-  document.getElementById('ttsPlayBtn').style.display = 'none';
-  document.getElementById('ttsStopBtn').style.display = '';
-  hideTTSAudio();
-  showTTSStatus('⏳ מכין...', false);
-
-  const spd   = parseFloat(document.getElementById('ttsSpd').value);
-  const voice = document.getElementById('ttsVoice').value;
-  const style = document.getElementById('ttsStyle').value.trim();
-
+  const text = $('ttsText').value.trim();
+  if (!text) { showMsg('כתבו קודם טקסט בתיבה.', 'info', 3000); $('ttsText').focus(); return; }
+  if (!keyOf(TTS[ttsEngine])) { openTtsSetup(); return; }
+  stopTTS(); hideMsg();
+  $('ttsPlayBtn').style.display = 'none'; $('ttsStopBtn').style.display = '';
+  $('ttsStopBtn').textContent = '⏳ מכין את ההקראה...';
+  const voice = $('ttsVoice').value;
   try {
-    if      (ttsEngine === 'gemini')     await playGemini(text, voice, spd, style);
-    else if (ttsEngine === 'elevenlabs') await playElevenLabs(text, voice, spd);
-    else if (ttsEngine === 'openai')     await playOpenAI(text, voice, spd);
-    else if (ttsEngine === 'azure')      await playAzure(text, voice, spd);
+    if (ttsEngine === 'gemini') await playGemini(text, voice);
+    else if (ttsEngine === 'elevenlabs') await playElevenLabs(text, voice);
+    else if (ttsEngine === 'openai') await playOpenAI(text, voice, ttsSpeed);
+    else await playAzure(text, voice, ttsSpeed);
   } catch (err) {
     console.error('TTS error:', err);
-    showTTSStatus('❌ ' + (err.message || 'שגיאה לא ידועה'), true);
+    showMsg('ההקראה לא הצליחה. ' + (err.message || '') + ' ייתכן שהמפתח שגוי — לחצו "החלפה" למטה.', 'err');
     resetTTSPlayUI();
   }
 }
 
-/* ── Gemini TTS ──────────────────────────────────────────── */
-async function playGemini(text, voice, speed, style) {
-  const key = localStorage.getItem('gemini_api_key') || '';
-  if (!key) throw new Error('נדרש Gemini API Key — הכנס למעלה');
-  showTTSStatus('⏳ שולח ל-Gemini TTS...', false);
-  const model     = ttsModel || 'gemini-2.5-flash-preview-tts';
-  const inputText = style ? `Say ${style}: ${text}` : text;
-  const url       = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
-  const resp = await fetch(url, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: inputText }] }],
-      generationConfig: {
-        responseModalities: ['AUDIO'],
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
-      }
+async function playGemini(text, voice) {
+  const model = localStorage.getItem('tts_model_gemini') || TTS.gemini.models[0].id;
+  const style = localStorage.getItem('tts_style') || '';
+  const pace = ttsSpeed < 1 ? 'slowly' : ttsSpeed > 1 ? 'quickly' : '';
+  const how = [style, pace].filter(Boolean).join(' and ');
+  const data = await readJson(await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${keyOf(TTS.gemini)}`, {
+    method:'POST', headers:{ 'Content-Type':'application/json' },
+    body:JSON.stringify({
+      contents:[{ parts:[{ text: how ? `Say ${how}: ${text}` : text }] }],
+      generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:voice } } } }
     })
-  });
-  if (!resp.ok) {
-    const err = await resp.json().catch(() => ({}));
-    throw new Error(err.error?.message || `HTTP ${resp.status}`);
-  }
-  const data = await resp.json();
-  let audioBase64 = null, mimeType = 'audio/wav';
+  }));
   const part = data.candidates?.[0]?.content?.parts?.[0];
-  if (part?.inline_data)  { audioBase64 = part.inline_data.data;  mimeType = part.inline_data.mime_type  || mimeType; }
-  if (part?.inlineData)   { audioBase64 = part.inlineData.data;   mimeType = part.inlineData.mimeType    || mimeType; }
-  if (!audioBase64) throw new Error('לא התקבל אודיו מ-Gemini');
-  const bytes = base64ToBytes(audioBase64);
-  const hasWav = bytes[0]===0x52 && bytes[1]===0x49 && bytes[2]===0x46 && bytes[3]===0x46;
-  const blob   = hasWav ? new Blob([bytes], { type:'audio/wav' }) : createWAV(bytes);
-  playBlob(blob);
+  const b64 = part?.inline_data?.data || part?.inlineData?.data;
+  if (!b64) throw new Error('לא התקבל קול.');
+  const bytes = base64ToBytes(b64);
+  const isWav = bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46;
+  playBlob(isWav ? new Blob([bytes], { type:'audio/wav' }) : createWAV(bytes), 'wav');
 }
-
-/* ── ElevenLabs TTS ─────────────────────────────────────── */
-async function playElevenLabs(text, voice, speed) {
-  const key = localStorage.getItem('elevenlabs_api_key') || '';
-  if (!key) throw new Error('נדרש ElevenLabs API Key — הגדר בהגדרות STT');
-  showTTSStatus('⏳ שולח ל-ElevenLabs TTS...', false);
+async function playElevenLabs(text, voice) {
   const resp = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}`, {
-    method: 'POST',
-    headers: { 'xi-api-key': key, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
-    body: JSON.stringify({
-      text, model_id: 'eleven_multilingual_v2', language_code: 'he',
-      voice_settings: { stability: 0.5, similarity_boost: 0.75 }
-    })
+    method:'POST',
+    headers:{ 'xi-api-key':keyOf(TTS.elevenlabs), 'Content-Type':'application/json', 'Accept':'audio/mpeg' },
+    body:JSON.stringify({ text, model_id:'eleven_multilingual_v2', language_code:'he',
+      voice_settings:{ stability:0.5, similarity_boost:0.75 } })
   });
-  if (!resp.ok) {
-    const err = await resp.json().catch(() => ({}));
-    throw new Error(err.detail?.message || err.detail || `HTTP ${resp.status}`);
-  }
-  playBlob(await resp.blob());
+  if (!resp.ok) await readJson(resp);
+  playBlob(await resp.blob(), 'mp3');
 }
-
-/* ── OpenAI TTS ─────────────────────────────────────────── */
 async function playOpenAI(text, voice, speed) {
-  const key = localStorage.getItem('openai_api_key') || '';
-  if (!key) throw new Error('נדרש OpenAI API Key — הגדר בהגדרות STT');
-  showTTSStatus('⏳ שולח ל-OpenAI TTS...', false);
-  const model  = ttsModel || 'tts-1';
-  const body   = { model, input: text, voice };
-  if (model !== 'gpt-4o-mini-tts') body.speed = speed;
-  if (model === 'gpt-4o-mini-tts') body.instructions = 'Read this Hebrew text naturally with clear Israeli pronunciation and proper intonation.';
+  const model = localStorage.getItem('tts_model_openai') || 'tts-1';
+  const body = { model, input:text, voice };
+  if (model === 'gpt-4o-mini-tts') body.instructions = 'Read this Hebrew text naturally with clear Israeli pronunciation and proper intonation.' + (speed !== 1 ? (speed < 1 ? ' Speak slowly.' : ' Speak quickly.') : '');
+  else body.speed = speed;
   const resp = await fetch('https://api.openai.com/v1/audio/speech', {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
+    method:'POST', headers:{ 'Authorization':`Bearer ${keyOf(TTS.openai)}`, 'Content-Type':'application/json' },
+    body:JSON.stringify(body)
   });
-  if (!resp.ok) {
-    const err = await resp.json().catch(() => ({}));
-    throw new Error(err.error?.message || `HTTP ${resp.status}`);
-  }
-  playBlob(await resp.blob());
+  if (!resp.ok) await readJson(resp);
+  playBlob(await resp.blob(), 'mp3');
 }
-
-/* ── Azure TTS ──────────────────────────────────────────── */
 async function playAzure(text, voice, speed) {
-  const key = localStorage.getItem('azure_api_key') || '';
-  if (!key) throw new Error('נדרש Azure API Key — הגדר בהגדרות STT');
-  showTTSStatus('⏳ שולח ל-Azure TTS...', false);
-  const rateVal = Math.round((speed - 1) * 100);
-  const rateStr = (rateVal >= 0 ? '+' : '') + rateVal + '%';
-  const escaped = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+  const rate = Math.round((speed - 1) * 100);
+  const esc = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
   const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='he-IL'>`
-             + `<voice name='${voice}'><prosody rate='${rateStr}'>${escaped}</prosody></voice></speak>`;
-  const region = localStorage.getItem('azure_region') || azureRegion || 'israelcentral';
-  const url    = `https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`;
-  const resp   = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Ocp-Apim-Subscription-Key': key,
-      'Content-Type': 'application/ssml+xml',
-      'X-Microsoft-OutputFormat': 'audio-16khz-128kbitrate-mono-mp3'
-    },
-    body: ssml
+             + `<voice name='${voice}'><prosody rate='${rate >= 0 ? '+' : ''}${rate}%'>${esc}</prosody></voice></speak>`;
+  const region = localStorage.getItem('azure_region') || 'israelcentral';
+  const resp = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+    method:'POST',
+    headers:{ 'Ocp-Apim-Subscription-Key':keyOf(TTS.azure), 'Content-Type':'application/ssml+xml', 'X-Microsoft-OutputFormat':'audio-16khz-128kbitrate-mono-mp3' },
+    body:ssml
   });
-  if (!resp.ok) throw new Error(`Azure HTTP ${resp.status} — ודאו שה-Key והאזור (${region}) נכונים`);
-  playBlob(await resp.blob());
+  if (!resp.ok) throw new Error(`(שגיאה ${resp.status}, אזור ${region})`);
+  playBlob(await resp.blob(), 'mp3');
 }
 
-/* ============================================================
-   TTS — BLOB PLAYBACK + WAV UTILS
-============================================================ */
-function playBlob(blob) {
-  if (ttsBlobUrl) { URL.revokeObjectURL(ttsBlobUrl); ttsBlobUrl = null; }
-  ttsBlobUrl = URL.createObjectURL(blob);
-  const audio = document.getElementById('ttsAudio');
-  audio.src = ttsBlobUrl;
-  audio.classList.add('show');
-  audio.load();
-  audio.play().then(() => showTTSStatus('🔊 מקריא...', false)).catch(() => showTTSStatus('לחצו ▶ לנגינה', false));
-  audio.onended = () => { hideTTSStatus(); resetTTSPlayUI(); };
-  document.getElementById('ttsDlBtn').style.display = '';
+function playBlob(blob, ext) {
+  if (ttsBlobUrl) URL.revokeObjectURL(ttsBlobUrl);
+  ttsBlobUrl = URL.createObjectURL(blob); ttsExt = ext;
+  const audio = $('ttsAudio');
+  audio.src = ttsBlobUrl; audio.classList.add('on');
+  $('ttsStopBtn').textContent = '⏹ לעצור';
+  audio.play().catch(() => { resetTTSPlayUI(); showMsg('ההקראה מוכנה — לחצו ▶ בנגן.', 'info', 4000); });
+  audio.onended = resetTTSPlayUI;
+  $('ttsDlBtn').style.display = '';
 }
+// Wrap raw 16-bit PCM (Gemini's default output) in a WAV header.
 function createWAV(pcm, sampleRate = 24000, bitsPerSample = 16, channels = 1) {
-  const dataLen = pcm.length;
-  const buf = new ArrayBuffer(44 + dataLen);
-  const v = new DataView(buf);
-  const wr = (off, s) => { for (let i=0;i<s.length;i++) v.setUint8(off+i, s.charCodeAt(i)); };
-  wr(0,'RIFF'); v.setUint32(4, 36 + dataLen, true); wr(8,'WAVE');
+  const buf = new ArrayBuffer(44 + pcm.length), v = new DataView(buf);
+  const wr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+  wr(0,'RIFF'); v.setUint32(4, 36 + pcm.length, true); wr(8,'WAVE');
   wr(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,channels,true);
   v.setUint32(24,sampleRate,true); v.setUint32(28,sampleRate*channels*bitsPerSample/8,true);
   v.setUint16(32,channels*bitsPerSample/8,true); v.setUint16(34,bitsPerSample,true);
-  wr(36,'data'); v.setUint32(40,dataLen,true);
+  wr(36,'data'); v.setUint32(40,pcm.length,true);
   new Uint8Array(buf).set(pcm, 44);
   return new Blob([buf], { type:'audio/wav' });
 }
 function base64ToBytes(b64) {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes;
 }
-
-/* ============================================================
-   TTS — STOP + DOWNLOAD + UI HELPERS
-============================================================ */
 function stopTTS() {
-  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {}
-  const audio = document.getElementById('ttsAudio');
-  if (audio) { audio.pause(); audio.currentTime = 0; }
+  const a = $('ttsAudio'); a.pause(); a.currentTime = 0;
   resetTTSPlayUI();
-  hideTTSStatus();
 }
-function resetTTSPlayUI() {
-  document.getElementById('ttsPlayBtn').style.display = '';
-  document.getElementById('ttsStopBtn').style.display = 'none';
-}
+function resetTTSPlayUI() { $('ttsPlayBtn').style.display = ''; $('ttsStopBtn').style.display = 'none'; }
 function downloadTTSAudio() {
   if (!ttsBlobUrl) return;
-  const ext = ttsEngine === 'gemini' ? 'wav' : 'mp3';
-  const a = Object.assign(document.createElement('a'), { href:ttsBlobUrl, download:`tts-${Date.now()}.${ext}` });
-  a.click();
+  Object.assign(document.createElement('a'), { href:ttsBlobUrl, download:`הקראה-${Date.now()}.${ttsExt}` }).click();
+  showMsg('הקובץ נשמר בתיקיית ההורדות.', 'ok', 4000);
 }
-function hideTTSAudio() {
-  const a = document.getElementById('ttsAudio');
-  a.classList.remove('show'); a.src = '';
-  document.getElementById('ttsDlBtn').style.display = 'none';
-}
-function showTTSStatus(msg, isErr) {
-  const el = document.getElementById('ttsStatusMsg');
-  el.textContent = msg;
-  el.classList.add('show');
-  el.classList.toggle('err', !!isErr);
-}
-function hideTTSStatus() {
-  document.getElementById('ttsStatusMsg').classList.remove('show','err');
-}
-
-/* ============================================================
-   VISUALIZER
-============================================================ */
-setInterval(() => {
-  document.querySelectorAll('.v-bar').forEach(b => {
-    b.style.height = isRecording ? (Math.random()*16+3)+'px' : '3px';
-  });
-}, 100);
 
 /* ============================================================
    INIT
 ============================================================ */
-const savedTheme = localStorage.getItem('el_theme');
-if (savedTheme) document.body.setAttribute('data-theme', savedTheme);
-
-// Restore STT key
-const sttDef0   = ENGINE_DEFS[selectedEngine] || {};
-const savedKey0 = (sttDef0.lsKey && localStorage.getItem(sttDef0.lsKey)) || localStorage.getItem('el_api_key') || '';
-if (savedKey0) {
-  apiKey = savedKey0;
-  document.getElementById('setupOverlay').classList.add('hidden');
+renderTranscript('');
+refreshTtsUI();
+// First visit, or a saved cloud engine whose key is missing: ask how to transcribe.
+if (!sttEngine || (STT[sttEngine].lsKey && !keyOf(STT[sttEngine]))) {
+  sttEngine = sttEngine || 'zipformer';
+  refreshSttUI();
+  openSttSetup();
+} else {
+  refreshSttUI();
 }
-selectEngine(selectedEngine);
-updateUI();
-
-// Restore TTS engine
-const savedTTSEng = localStorage.getItem('tts_engine') || 'gemini';
-// Ensure it's a valid engine (browser was removed)
-ttsEngine = TTS_DEFS[savedTTSEng] ? savedTTSEng : 'gemini';
-// Will be initialized when TTS mode is first opened
-
 </script>
 </body>
 </html>
