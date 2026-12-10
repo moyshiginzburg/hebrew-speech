@@ -20,6 +20,7 @@ The application runs directly without installation and is completely secure - yo
   - 🌊 **Local Hebrew** (zipformer2-66m-streaming-he, ivrit.ai) - A small Hebrew model that runs entirely in the browser: live dictation and files, no API key, audio never leaves the device. The model (~72MB) is downloaded once from Hugging Face and cached. Accuracy is close to the large ivrit.ai Whisper models.
 - **Built for non-technical users:** One big microphone button, one "transcribe a file" button, large text and plain-Hebrew messages. The engine and API keys are chosen once in a short first-visit question ("free, on my computer" or "in the cloud") and are otherwise hidden behind a single "החלפה" link. The transcript is editable and survives a page refresh.
 - **Text-to-Speech:** A second, equal tab reads text aloud with Gemini, ElevenLabs, OpenAI or Azure (API key required), with voice and speed choices and an option to save the audio.
+- **Offline version (no internet at all):** A link at the bottom of the page ("יש לכם מחשב בלי אינטרנט?") downloads one self-contained HTML file (~80MB) with the on-device model built in. Copy it to a computer with no internet and double-click it (Chrome or Edge); it transcribes from the microphone or files with no network access.
 - **Quick Copy and Download:** One click to copy the text or download it as a text file to your computer.
 
 ## 🚀 How to Get Started?
@@ -38,6 +39,17 @@ The application is lightweight, with no heavy third-party dependencies, built en
 
 ---
 *This project was created to provide a high-quality, accessible, and fast solution for all needs regarding voice typing and audio transcription to Hebrew and other languages.*
+
+## 📦 Offline file and finishing a change
+
+The offline file is built by `tools/build_offline.py` from `index.html` and `zipformer-worker.js` (it downloads onnxruntime-web and the model once into `temp_cache/offline-build/`, then embeds them). It is published as the asset `speech-to-text-offline.html` of the GitHub Release tagged `offline`, which the page links to.
+
+Pushing to `main` deploys the site (GitHub Pages). After any change to `index.html` or `zipformer-worker.js`, also rebuild and re-upload the offline file:
+
+```bash
+python3 tools/build_offline.py
+gh release upload offline temp_cache/speech-to-text-offline.html --clobber
+```
 
 ## 🙏 Credits
 

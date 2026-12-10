@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-11 (offline version)
+
+### Added
+- `tools/build_offline.py`: builds one self-contained HTML file with the
+  on-device model, onnxruntime-web and the worker embedded (gzip+base64),
+  which runs from disk with no internet (on-device engine only). Published as
+  a GitHub Release asset (tag `offline`).
+- A small link at the bottom of the speech-to-text tab to download that file
+  for computers without internet, with a short how-to message.
+- `.gitignore` for `temp_cache/` and `local_data/`.
+
 ## 2026-12-11
 
 ### Changed
