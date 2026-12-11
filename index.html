@@ -28,8 +28,10 @@
       localStorage. Live dictation streams microphone audio to the chosen
       engine; files are sent whole. The text is editable and is also saved in
       localStorage so a refresh never loses it.
-    - Text to speech: the text is sent to ElevenLabs (paid) or Gemini (has a
-      free tier) and the returned audio is played and can be saved.
+    - Text to speech: the default is "on my computer" (tts-worker.js, a female
+      Piper voice or a male tiny-voca voice, no key, the text never leaves the
+      device); the cloud options send the text to ElevenLabs (paid) or Gemini
+      (has a free tier). The returned audio is played and can be saved.
     - All API calls go straight from the browser to the provider; keys never
       leave the user's browser except to that provider.
 -->
@@ -252,6 +254,11 @@
     <button id="ttsDlBtn" class="btn" onclick="downloadTTSAudio()" style="display:none;margin-top:10px;">💾 לשמור את ההקראה כקובץ</button>
 
     <div class="engine-line">הקראה באמצעות: <b id="ttsEngineName"></b> · <button class="link" onclick="openTtsSetup()">החלפה</button></div>
+    <div class="engine-line offline-dl">💻 יש לכם מחשב בלי אינטרנט?
+      <a class="link" href="https://github.com/moyshiginzburg/speech-to-text/releases/download/offline/text-to-speech-offline.html"
+         onclick="showMsg('ההורדה התחילה (בערך 150MB). העבירו את הקובץ למחשב שבלי אינטרנט (למשל בדיסק און קי), ושם לחצו עליו פעמיים. הכי טוב לפתוח אותו בכרום או באדג׳.', 'info')">הורידו גרסה שעובדת בלי אינטרנט</a>
+    </div>
+    <div class="credit">ההקראה במחשב: קול אישה <a href="https://huggingface.co/thewh1teagle/piper-he-noa" target="_blank" rel="noopener">Piper noa</a> · קול גבר <a href="https://github.com/buzagloidan/tiny-voca-he" target="_blank" rel="noopener">tiny-voca-he</a> (<a href="https://www.ivrit.ai" target="_blank" rel="noopener">ivrit.ai</a>) · הגייה <a href="https://huggingface.co/renikud/renikud" target="_blank" rel="noopener">renikud</a></div>
   </section>
 
   <div class="credit" dir="ltr"><a href="mailto:moyshiginzburg@gmail.com">Built by Moyshi</a></div>
@@ -297,13 +304,25 @@
 <div id="ttsSetup" class="overlay">
   <div class="dialog">
     <div id="ttsStep1" class="step on">
-      <h2>הגדרת הקראה</h2>
-      <p class="sub">ההקראה נעשית דרך חברה חיצונית, וצריך מפתח (קוד גישה) ממנה. בחרו חברה:</p>
-      <div id="ttsList"></div>
-      <button class="btn" onclick="closeOverlay('ttsSetup')">סגירה</button>
+      <h2>איך להקריא?</h2>
+      <p class="sub">בוחרים פעם אחת. אפשר לשנות אחר כך בכל רגע.</p>
+      <button id="ttsLocalChoice" class="choice" onclick="chooseTts('local')">
+        <b>🏠 חינם, במחשב שלי <span class="tag">מומלץ</span></b>
+        <span>בלי הרשמה ובלי מפתח. הטקסט לא יוצא מהמחשב. בפעם הראשונה מוריד את הקול (כ-100MB).</span>
+      </button>
+      <button id="ttsCloudChoice" class="choice" onclick="showTtsStep(2)">
+        <b>☁️ בענן — דרך חברה חיצונית</b>
+        <span>צריך מפתח (קוד גישה) מהחברה. יש גם אפשרות חינמית.</span>
+      </button>
     </div>
     <div id="ttsStep2" class="step">
       <button class="link back" onclick="showTtsStep(1)">→ חזרה</button>
+      <h2>איזו חברה?</h2>
+      <p class="sub">יש שתי אפשרויות:</p>
+      <div id="ttsList"></div>
+    </div>
+    <div id="ttsStep3" class="step">
+      <button class="link back" onclick="showTtsStep(2)">→ חזרה</button>
       <h2 id="ttsKeyTitle">הדביקו את המפתח</h2>
       <p class="sub">אין לכם מפתח? כך משיגים אחד:</p>
       <ol id="ttsKeySteps" class="steps"></ol>
@@ -368,6 +387,10 @@ const STT = {
 
 // Text-to-speech engines, in the order they are offered.
 const TTS = {
+  local: {
+    name:'המחשב שלי (חינם)', speed:true,   // offered on its own in the setup dialog's first step
+    voices:[ { id:'noa', label:'קול אישה' }, { id:'tiny', label:'קול גבר' } ]
+  },
   elevenlabs: {
     name:'ElevenLabs', account:'elevenlabs', check:checkElevenLabsTts, desc:'הקולות הכי טבעיים. בתשלום.', speed:false,
     voices:null   // the account's own voice list, loaded when the key is checked
@@ -397,7 +420,7 @@ TTS.elevenlabs.voices = JSON.parse(localStorage.getItem('el_voices') || '[]');
 ============================================================ */
 let sttEngine = localStorage.getItem('el_engine');
 if (sttEngine && !STT[sttEngine]) sttEngine = 'zipformer'; // engines removed in the redesign
-let ttsEngine = TTS[localStorage.getItem('tts_engine')] ? localStorage.getItem('tts_engine') : 'elevenlabs';
+let ttsEngine = TTS[localStorage.getItem('tts_engine')] ? localStorage.getItem('tts_engine') : 'local';
 let ttsSpeed = 1;
 let pendingStt = null, pendingTts = null;           // provider being set up in a dialog
 let isRecording = false, busy = false;
@@ -407,6 +430,7 @@ let ttsBlobUrl = null, ttsExt = 'mp3';
 
 const $ = (id) => document.getElementById(id);
 const keyOf = (def) => (def && def.account ? localStorage.getItem(ACCOUNTS[def.account].lsKey) || '' : '');
+const ttsReady = () => !TTS[ttsEngine].account || keyOf(TTS[ttsEngine]); // the on-device engine needs no key
 
 /* ============================================================
    GENERAL UI
@@ -416,7 +440,7 @@ function setTab(tab) {
   $('view-stt').classList.toggle('on', tab === 'stt');
   $('view-tts').classList.toggle('on', tab === 'tts');
   hideMsg();
-  if (tab === 'tts' && !keyOf(TTS[ttsEngine])) openTtsSetup();
+  if (tab === 'tts' && !ttsReady()) openTtsSetup();
 }
 
 // Plain-language message banner at the top. kind: ok | err | info.
@@ -946,8 +970,11 @@ function hideProgress() { $('progress').classList.remove('on'); $('progressBar')
    TEXT-TO-SPEECH SETUP
 ============================================================ */
 function openTtsSetup() {
+  // Step 1: on my computer or in the cloud; step 2: the cloud companies; step 3: the key.
+  $('ttsLocalChoice').classList.toggle('on', ttsEngine === 'local');
+  $('ttsCloudChoice').classList.toggle('on', ttsEngine !== 'local' && !!keyOf(TTS[ttsEngine]));
   const list = $('ttsList'); list.innerHTML = '';
-  Object.entries(TTS).forEach(([id, d]) => {
+  Object.entries(TTS).filter(([id]) => id !== 'local').forEach(([id, d]) => {
     const b = document.createElement('button');
     b.className = 'choice' + (id === ttsEngine && keyOf(d) ? ' on' : '');
     b.innerHTML = `<b>${d.name}${keyOf(d) ? ' <span class="tag">יש מפתח</span>' : ''}</b><span>${d.desc}</span>`;
@@ -957,7 +984,7 @@ function openTtsSetup() {
   showTtsStep(1);
   openOverlay('ttsSetup');
 }
-function showTtsStep(n) { [1,2].forEach(i => $('ttsStep' + i).classList.toggle('on', i === n)); }
+function showTtsStep(n) { [1,2,3].forEach(i => $('ttsStep' + i).classList.toggle('on', i === n)); }
 function showTtsKeyStep(id) {
   pendingTts = id;
   const d = TTS[id], acc = ACCOUNTS[d.account];
@@ -965,12 +992,15 @@ function showTtsKeyStep(id) {
   $('ttsKeySteps').innerHTML = acc.steps.map(s => `<li>${s}</li>`).join('');
   $('ttsKeyInput').value = keyOf(d);
   setKeyStatus('ttsKeyStatus', '');
-  showTtsStep(2);
+  showTtsStep(3);
 }
 async function saveTtsSetup() {
   if (!(await checkAndSaveKey(TTS[pendingTts], 'ttsKeyInput', 'ttsKeyStatus', 'ttsKeySaveBtn'))) return;
   TTS.elevenlabs.voices = JSON.parse(localStorage.getItem('el_voices') || '[]');
-  ttsEngine = pendingTts;
+  chooseTts(pendingTts);
+}
+function chooseTts(id) {
+  ttsEngine = id;
   localStorage.setItem('tts_engine', ttsEngine);
   closeOverlay('ttsSetup');
   refreshTtsUI();
@@ -1000,19 +1030,58 @@ function loadTranscript() {
 async function playTTS() {
   const text = $('ttsText').value.trim();
   if (!text) { showMsg('כתבו קודם טקסט בתיבה.', 'info', 3000); $('ttsText').focus(); return; }
-  if (!keyOf(TTS[ttsEngine]) || !$('ttsVoice').value) { openTtsSetup(); return; }
+  if (!ttsReady() || !$('ttsVoice').value) { openTtsSetup(); return; }
   stopTTS(); hideMsg();
+  const run = ttsRun;
   $('ttsPlayBtn').style.display = 'none'; $('ttsStopBtn').style.display = '';
   $('ttsStopBtn').textContent = '⏳ מכין את ההקראה...';
   const voice = $('ttsVoice').value;
   try {
-    if (ttsEngine === 'gemini') await playGemini(text, voice);
+    if (ttsEngine === 'local') await playLocal(text, voice, run);
+    else if (ttsEngine === 'gemini') await playGemini(text, voice);
     else await playElevenLabs(text, voice);
   } catch (err) {
+    if (run !== ttsRun) return; // the user pressed stop meanwhile
     console.error('TTS error:', err);
-    showMsg('ההקראה לא הצליחה. ' + (err.message || '') + ' ייתכן שהמפתח שגוי — לחצו "החלפה" למטה.', 'err');
+    showMsg(ttsEngine === 'local' ? localTtsError(err)
+      : 'ההקראה לא הצליחה. ' + (err.message || '') + ' ייתכן שהמפתח שגוי — לחצו "החלפה" למטה.', 'err');
     resetTTSPlayUI();
   }
+}
+
+/* ── On-device text to speech (tts-worker.js) ──
+   The worker downloads the chosen voice once (cached by the browser), turns
+   the text into a WAV file on this computer and sends it back; it reports
+   download and reading progress, shown on the stop button. The worker is
+   kept, so the next reading starts right away. */
+let ttsWorker = null;
+let ttsRun = 0; // bumped by stopTTS(), so a reading that is still being made is dropped
+
+function getTtsWorker() {
+  if (!ttsWorker) ttsWorker = new Worker('tts-worker.js', { type:'module' });
+  return ttsWorker;
+}
+function playLocal(text, voice, run) {
+  return new Promise((resolve, reject) => {
+    const w = getTtsWorker();
+    w.onmessage = (e) => {
+      const m = e.data;
+      if (m.id !== run) return;                          // an answer to an earlier request
+      if (run !== ttsRun) { if (m.type !== 'progress') resolve(); return; } // stopped meanwhile
+      if (m.type === 'progress') {
+        $('ttsStopBtn').textContent = m.stage === 'download'
+          ? `⏳ מוריד את הקול (רק בפעם הראשונה): ${Math.round(m.pct)}%`
+          : `⏳ מכין את ההקראה... ${Math.round(m.pct)}%`;
+      } else if (m.type === 'done') { playBlob(new Blob([m.wav], { type:'audio/wav' }), 'wav'); resolve(); }
+      else if (m.type === 'error') reject(Object.assign(new Error(m.message), { code:m.code }));
+    };
+    w.onerror = (e) => { e.preventDefault(); ttsWorker = null; w.terminate(); reject(new Error(e.message)); };
+    w.postMessage({ type:'speak', id:run, text, voice, speed:ttsSpeed });
+  });
+}
+function localTtsError(err) {
+  if (err.code === 'empty') return 'לא מצאנו בטקסט מילים בעברית להקריא. ההקראה במחשב קוראת עברית בלבד.';
+  return 'ההקראה במחשב לא הצליחה. בדקו שיש חיבור לאינטרנט (בפעם הראשונה) ונסו שוב.';
 }
 
 // Gemini 3.8 Flash TTS. Speed is passed as a speaking style; the model
@@ -1060,6 +1129,7 @@ function base64ToBytes(b64) {
   return bytes;
 }
 function stopTTS() {
+  ttsRun++;
   const a = $('ttsAudio'); a.pause(); a.currentTime = 0;
   resetTTSPlayUI();
 }

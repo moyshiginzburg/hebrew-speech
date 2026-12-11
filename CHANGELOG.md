@@ -1,5 +1,36 @@
 # Changelog
 
+## 2026-12-11 (on-device reading aloud)
+
+### Added
+- Text to speech "המחשב שלי (חינם)" — the new default and first choice: runs
+  entirely in the browser (`tts-worker.js`, onnxruntime-web, one thread), no
+  key, the text never leaves the device. Two voices: "קול אישה" (Piper
+  piper-he-noa, ~77MB) and "קול גבר" (tiny-voca-he, ~21MB); both use the
+  renikud pronunciation model (~21MB). Only the chosen voice is downloaded,
+  once, then cached. Numbers, times, percents and a few acronyms are read as
+  Hebrew words; long texts are read sentence by sentence and joined into one
+  WAV file. Speed buttons work with it.
+- Chosen after a comparison of the available Hebrew models (BlueTTS, Piper
+  noa/saspeech, tiny-voca-he, israwave, Mamre, Zonos, F5, HebTTS) for browser
+  fit, size, speed, licence and accuracy (round-trip with ElevenLabs Scribe:
+  2 wrong words of 78 for both voices). BlueTTS sounded best but is too slow
+  and large for a normal laptop in the browser.
+- A second offline file, `text-to-speech-offline.html` (~150MB, both voices),
+  built by `tools/build_offline.py` and linked from the reading-aloud tab.
+- Small credit line for the voices and the pronunciation model (CC-BY-4.0).
+
+### Changed
+- `tools/build_offline.py` builds both offline files (shared helpers).
+- The reading-aloud setup dialog now works like the transcription one:
+  first "חינם, במחשב שלי" (recommended) or "בענן", then the two cloud
+  companies (ElevenLabs, Gemini), then the key. Pressing stop while a reading is
+  still being prepared drops that reading.
+
+### Known limits
+- Numbers are read in the feminine counting form ("שלוש ימים").
+- The small pronunciation model sometimes misreads names (אתי -> "איתי").
+
 ## 2026-12-11 (Groq in pieces)
 
 ### Changed
