@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-11 (link to the site in the offline files)
+
+### Added
+- Both offline files show a small grey line at the bottom pointing to the
+  live site (address shown as text, since a click does nothing offline):
+  transcription file - "גרסה חדשה יותר, תמלול בענן וגם הקראת טקסט בקול",
+  reading file - "גרסה חדשה יותר, הקראה בענן וגם תמלול דיבור לטקסט".
+  No version date, on purpose: a date alone cannot tell whether a newer
+  version exists and may make an up-to-date file look old.
+- Offline files rebuilt and re-uploaded to the `offline` release.
+
 ## 2026-12-11 (renamed to hebrew-speech)
 
 ### Changed

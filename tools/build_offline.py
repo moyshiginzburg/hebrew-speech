@@ -85,8 +85,13 @@ async function offlinePayload() {
 """
 
 
-def common_page_patches(html, title):
-    """Patches both offline pages need: no web fonts, own title, mic worklet from data: URL."""
+SITE = "moyshiginzburg.github.io/hebrew-speech"
+
+
+def common_page_patches(html, title, site_line):
+    """Patches both offline pages need: no web fonts, own title, mic worklet
+    from data: URL, and a small grey line pointing to the live site (the
+    address is shown as text, since a click does nothing without internet)."""
     html = rep(html, '<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">\n', "")
     html = rep(html, '<link rel="preconnect" href="https://fonts.googleapis.com">\n', "")
     html = rep(html, '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n', "")
@@ -94,6 +99,9 @@ def common_page_patches(html, title):
     # file:// pages cannot load the microphone AudioWorklet from a blob: URL.
     html = rep(html, "await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type:'application/javascript' })));",
                "await ctx.audioWorklet.addModule('data:text/javascript;base64,' + btoa(code));")
+    html = rep(html, '  <div class="credit" dir="ltr"><a href="mailto:',
+               f'  <div class="credit">{site_line}: <a href="https://{SITE}/" dir="ltr">{SITE}</a></div>\n'
+               '  <div class="credit" dir="ltr"><a href="mailto:')
     return html
 
 
@@ -133,7 +141,8 @@ def build_speech_to_text():
                  "if (msg.type === 'init') { self.OFFLINE = msg.offline; return init(); }")
 
     # Page: on-device transcription only.
-    html = common_page_patches(PAGE, "דיבור לטקסט — גרסה ללא אינטרנט")
+    html = common_page_patches(PAGE, "דיבור לטקסט — גרסה ללא אינטרנט",
+                               "גרסה חדשה יותר, תמלול בענן וגם הקראת טקסט בקול")
     html = rep(html, "let sttEngine = localStorage.getItem('el_engine');", "let sttEngine = 'zipformer';")
     html = rep(html, "</style>",
                "  .tabs, .engine-line, .actions .btn:nth-child(3) { display:none !important; }\n"
@@ -176,7 +185,8 @@ def build_text_to_speech():
                  "  if (msg.type !== 'speak') return;")
 
     # Page: on-device reading only; the transcription part never starts.
-    html = common_page_patches(PAGE, "טקסט לדיבור — גרסה ללא אינטרנט")
+    html = common_page_patches(PAGE, "טקסט לדיבור — גרסה ללא אינטרנט",
+                               "גרסה חדשה יותר, הקראה בענן וגם תמלול דיבור לטקסט")
     html = rep(html, "let sttEngine = localStorage.getItem('el_engine');", "let sttEngine = 'zipformer';")
     html = rep(html, "let ttsEngine = TTS[localStorage.getItem('tts_engine')] ? localStorage.getItem('tts_engine') : 'local';",
                "let ttsEngine = 'local';")
