@@ -12,7 +12,7 @@ The application runs directly without installation and is completely secure - yo
 - **Transcription engines (deliberately few):**
   - 🌊 **On my computer** (zipformer2-66m-streaming-he, ivrit.ai) - The default. A small Hebrew model that runs entirely in the browser: live dictation and files, no API key, audio never leaves the device. The model (~72MB) is downloaded once from Hugging Face and cached.
   - ⚡ **ElevenLabs** (Scribe v3 / Scribe v3 Live) - Paid, the most accurate in Hebrew. Live dictation and files (API key required).
-  - 🆓 **Groq** (Whisper large-v3) - Free tier (about 8 hours of audio a day, no credit card). Files only, up to 25MB (API key required).
+  - 🆓 **Groq** (Whisper large-v3) - Free tier (about 8 hours of audio a day, no credit card). Files only (API key required). The page decodes the file and sends it in ~30-second pieces cut at pauses, because Whisper silently skips sentences in long recordings; this also removes the 25MB upload limit.
 - **Built for non-technical users:** One big microphone button, one "transcribe a file" button, large text and plain-Hebrew messages. The engine and API keys are chosen once in a short first-visit question ("free, on my computer" or "in the cloud") and are otherwise hidden behind a single "החלפה" link. Each cloud provider shows short step-by-step instructions for getting a key, and a pasted key is checked with the provider before it is saved ("✓ המפתח עובד" or a clear error). The transcript is editable and survives a page refresh.
 - **Text-to-Speech:** A second, equal tab reads text aloud with ElevenLabs (Eleven v4, paid, the voices of the user's own account) or Gemini (Gemini 3.8 Flash TTS, has a free tier), with a voice choice, a speed choice (Gemini only) and an option to save the audio.
 - **Offline version (no internet at all):** A link at the bottom of the page ("יש לכם מחשב בלי אינטרנט?") downloads one self-contained HTML file (~80MB) with the on-device model built in. Copy it to a computer with no internet and double-click it (Chrome or Edge); it transcribes from the microphone or files with no network access.
@@ -39,7 +39,7 @@ The application is lightweight, with no heavy third-party dependencies, built en
 
 The offline file is built by `tools/build_offline.py` from `index.html` and `zipformer-worker.js` (it downloads onnxruntime-web and the model once into `temp_cache/offline-build/`, then embeds them). It is published as the asset `speech-to-text-offline.html` of the GitHub Release tagged `offline`, which the page links to.
 
-Pushing to `main` deploys the site (GitHub Pages). After any change to `index.html` or `zipformer-worker.js`, also rebuild and re-upload the offline file:
+Pushing to `main` deploys the site (GitHub Pages). The offline file keeps only the on-device engine (the build removes the tabs, cloud engines and text to speech), so rebuild and re-upload it only after a change that reaches it: `zipformer-worker.js`, the on-device engine or microphone code in `index.html`, or the shared page parts it shows (transcript box, file button, messages, styles). Changes to cloud engines or text to speech alone do not need a rebuild:
 
 ```bash
 python3 tools/build_offline.py

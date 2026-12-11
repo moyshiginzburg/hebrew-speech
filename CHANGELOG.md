@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-11 (Groq in pieces)
+
+### Changed
+- Groq transcription now decodes the file in the browser and sends it in
+  pieces of about 30 seconds, each cut at the quietest moment between 25 and
+  35 seconds. Sent whole, Whisper silently skipped whole sentences (3 of them
+  in a 6-minute test); in pieces it skipped none and made fewer misleading
+  errors. The user still just uploads one file and sees one progress bar.
+- When the free tier's per-minute limit is hit, the page waits as long as Groq
+  asks and retries; the daily limit gives a clear Hebrew message.
+- The 25 MB file limit for Groq is gone (pieces are small); tested with a
+  35-minute, 63 MB file.
+- Groq's description no longer says it is less accurate than the on-device
+  engine.
+- README: the offline file needs a rebuild only when a change reaches the
+  on-device part of the page, not after cloud-only changes.
+
 ## 2026-12-11 (cloud providers)
 
 ### Changed

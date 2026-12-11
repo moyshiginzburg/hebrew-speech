@@ -363,7 +363,7 @@ const STT = {
   elevenlabs:{ name:'ElevenLabs', account:'elevenlabs', check:checkElevenLabsStt, live:true, file:true,
                desc:'מדויק יותר מהמחשב שלי. בתשלום.' },
   groq:      { name:'Groq', account:'groq', check:checkGroq, live:false, file:true,
-               desc:'מהיר יותר מהמחשב שלי, אבל פחות מדויק. חינם. קבצים בלבד.' }
+               desc:'מהיר יותר מהמחשב שלי. חינם. קבצים בלבד.' }
 };
 
 // Text-to-speech engines, in the order they are offered.
@@ -873,19 +873,66 @@ async function transcribeElevenLabs(file) {
   if (!data.text) throw new Error('לא התקבל טקסט.');
   appendTranscript(data.text, true);
 }
-// Groq Whisper large-v3 (OpenAI-compatible endpoint). Free tier accepts up to 25 MB.
-const GROQ_MAX_BYTES = 25 * 1024 * 1024;
+// Groq Whisper large-v3 (OpenAI-compatible endpoint).
+// Whisper tends to silently skip whole sentences when it gets a long recording,
+// so the file is decoded in the browser, cut into ~30 s pieces at the quietest
+// moment near each cut (never mid-word), and the pieces are sent one by one.
+// The user just sees one progress bar. Small pieces also avoid the 25 MB limit.
+// If the free tier's per-minute limit is hit, wait as Groq asks and retry.
 async function transcribeGroq(file) {
-  if (file.size > GROQ_MAX_BYTES) {
-    throw new Error(`הקובץ גדול מדי ל-Groq (${Math.round(file.size / 1048576)}MB, המקסימום 25MB). אפשר לתמלל אותו ב"המחשב שלי (חינם)" או ב-ElevenLabs.`);
+  setProgress(0, 'קורא את הקובץ...');
+  const audio = await readAudioAsFloat32(file);
+  const pieces = splitAtPauses(audio, 16000);
+  const texts = [];
+  for (let i = 0; i < pieces.length; i++) {
+    setProgress((i / pieces.length) * 100, 'מתמלל...');
+    texts.push(await groqPiece(encodeWav16(pieces[i], 16000)));
   }
-  setProgress(30, 'שולח את הקובץ...');
-  const fd = new FormData();
-  fd.append('file', file); fd.append('model', 'whisper-large-v3'); fd.append('language', 'he'); fd.append('response_format', 'json');
-  const data = await readJson(await fetch('https://api.groq.com/openai/v1/audio/transcriptions',
-    { method:'POST', headers:{ 'Authorization':`Bearer ${keyOf(STT.groq)}` }, body:fd }));
-  if (!data.text) throw new Error('לא התקבל טקסט.');
-  appendTranscript(data.text, true);
+  const text = texts.join(' ').trim();
+  if (!text) throw new Error('לא התקבל טקסט.');
+  appendTranscript(text, true);
+}
+async function groqPiece(wav) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const fd = new FormData();
+    fd.append('file', wav, 'piece.wav'); fd.append('model', 'whisper-large-v3'); fd.append('language', 'he'); fd.append('response_format', 'json');
+    const resp = await fetch('https://api.groq.com/openai/v1/audio/transcriptions',
+      { method:'POST', headers:{ 'Authorization':`Bearer ${keyOf(STT.groq)}` }, body:fd });
+    if (resp.status !== 429) return (await readJson(resp)).text || '';
+    // Rate limited: Groq's message says "try again in 7.5s" (or minutes for the daily limit).
+    const msg = (await resp.json().catch(() => ({}))).error?.message || '';
+    const m = msg.match(/try again in (?:(\d+)m)?([\d.]+)s/);
+    const waitSec = m ? (+(m[1] || 0)) * 60 + parseFloat(m[2]) : 10;
+    if (waitSec > 120) throw new Error('הגעתם למגבלה היומית החינמית של Groq. נסו שוב מחר, או תמללו ב"המחשב שלי (חינם)".');
+    await new Promise(r => setTimeout(r, (waitSec + 1) * 1000));
+  }
+  throw new Error('Groq עמוס כרגע. נסו שוב בעוד כמה דקות.');
+}
+// Cut audio into pieces of about 25-35 s, each cut at the quietest 0.1 s inside that range.
+function splitAtPauses(audio, rate) {
+  const win = rate / 10, pieces = [];
+  let start = 0;
+  while (audio.length - start > 35 * rate) {
+    let best = Infinity, cut = start + 30 * rate;
+    for (let s = start + 25 * rate; s + win <= start + 35 * rate; s += win) {
+      let e = 0; for (let j = s; j < s + win; j++) e += Math.abs(audio[j]);
+      if (e < best) { best = e; cut = s + win / 2; }
+    }
+    pieces.push(audio.subarray(start, cut)); start = cut;
+  }
+  pieces.push(audio.subarray(start));
+  return pieces;
+}
+// Float samples -> mono 16-bit PCM WAV file (Blob).
+function encodeWav16(f32, rate) {
+  const buf = new ArrayBuffer(44 + f32.length * 2), v = new DataView(buf);
+  const wr = (off, str) => { for (let i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i)); };
+  wr(0, 'RIFF'); v.setUint32(4, 36 + f32.length * 2, true); wr(8, 'WAVE');
+  wr(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  wr(36, 'data'); v.setUint32(40, f32.length * 2, true);
+  for (let i = 0; i < f32.length; i++) { const x = Math.max(-1, Math.min(1, f32[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+  return new Blob([buf], { type:'audio/wav' });
 }
 
 function setProgress(pct, label) {
