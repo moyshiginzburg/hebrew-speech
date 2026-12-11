@@ -172,6 +172,7 @@
   .choice b { display:block; font-size:20px; }
   .choice span { color:var(--ink-2); font-size:16px; }
   .choice .tag { display:inline-block; font-size:14px; background:var(--ok-soft); color:var(--ok); border-radius:8px; padding:0 8px; margin-inline-start:6px; }
+  .replace-key { display:block; margin:-6px 8px 12px auto; font-size:15px; color:var(--ink-2); }
   .step { display:none; }
   .step.on { display:block; }
   .back { margin-bottom:10px; }
@@ -462,27 +463,68 @@ function closeOverlay(id) { $(id).classList.remove('on'); }
 ============================================================ */
 function openSttSetup() {
   if (isRecording || busy) { showMsg('אפשר להחליף אחרי שהתמלול הנוכחי ייגמר.', 'info', 4000); return; }
-  const list = $('cloudList'); list.innerHTML = '';
-  Object.entries(STT).filter(([id]) => id !== 'zipformer').forEach(([id, d]) => {
-    const b = document.createElement('button');
-    b.className = 'choice' + (id === sttEngine ? ' on' : '');
-    b.innerHTML = `<b>${d.name}${keyOf(d) ? ' <span class="tag">יש מפתח</span>' : ''}</b><span>${d.desc}</span>`;
-    b.onclick = () => showKeyStep(id);
-    list.appendChild(b);
-  });
+  fillCompanyList($('cloudList'), STT, sttEngine, chooseStt, showKeyStep);
   showSttStep(1);
   openOverlay('sttSetup');
 }
 function showSttStep(n) { [1,2,3].forEach(i => $('sttStep' + i).classList.toggle('on', i === n)); }
-function showKeyStep(id) {
+// Open the paste-a-key screen. It always starts empty; `status` explains why
+// it opened when a saved key just failed its check.
+function showKeyStep(id, status = '') {
   pendingStt = id;
   const d = STT[id], acc = ACCOUNTS[d.account];
   $('keyTitle').textContent = `המפתח של ${acc.name}`;
   $('keySteps').innerHTML = acc.steps.map(s => `<li>${s}</li>`).join('');
-  $('keyInput').value = keyOf(d);
-  setKeyStatus('keyStatus', '');
+  $('keyInput').value = '';
+  setKeyStatus('keyStatus', status, status ? 'err' : '');
   showSttStep(3);
   setTimeout(() => $('keyInput').focus(), 50);
+}
+
+// Build the "which company?" list of a setup dialog (shared by both tabs).
+// A company with a saved key is used straight away: picking it re-checks the
+// saved key and, if it works, calls `onReady(id)` with no key screen at all.
+// If the saved key fails, `onNeedKey(id, reason)` opens an empty key screen.
+// A small "להכניס מפתח אחר" link under such a company is the only way to
+// replace a working key, so the common path stays a single tap.
+function fillCompanyList(list, engines, current, onReady, onNeedKey) {
+  list.innerHTML = '';
+  Object.entries(engines).filter(([, d]) => d.account).forEach(([id, d]) => {
+    const hasKey = !!keyOf(d);
+    const b = document.createElement('button');
+    b.className = 'choice' + (id === current && hasKey ? ' on' : '');
+    b.innerHTML = `<b>${d.name}${hasKey ? ' <span class="tag">יש מפתח</span>' : ''}</b><span>${d.desc}</span>`;
+    b.onclick = hasKey ? () => useSavedKey(list, b, id, d, onReady, onNeedKey) : () => onNeedKey(id);
+    list.appendChild(b);
+    if (hasKey) {
+      const r = document.createElement('button');
+      r.className = 'link replace-key';
+      r.textContent = 'להכניס מפתח אחר';
+      r.onclick = () => onNeedKey(id);
+      list.appendChild(r);
+    }
+  });
+}
+
+// Re-check a saved key with the provider (it may have been revoked or run out),
+// showing progress on the chosen company's button.
+async function useSavedKey(list, btn, id, def, onReady, onNeedKey) {
+  const buttons = list.querySelectorAll('button');
+  buttons.forEach(x => x.disabled = true);
+  const desc = btn.querySelector(':scope > span'), oldDesc = desc.textContent;
+  desc.textContent = '⏳ בודק את המפתח השמור...';
+  try {
+    await def.check(keyOf(def));
+    onReady(id);
+  } catch (err) {
+    console.error(`[${def.account}] saved key check failed:`, err);
+    onNeedKey(id, err instanceof TypeError
+      ? 'אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב.'
+      : 'המפתח השמור כבר לא עובד. הדביקו כאן מפתח חדש.');
+  } finally {
+    desc.textContent = oldDesc;
+    buttons.forEach(x => x.disabled = false);
+  }
 }
 
 // Check a pasted key with the provider and save it only if it works.
@@ -973,31 +1015,30 @@ function openTtsSetup() {
   // Step 1: on my computer or in the cloud; step 2: the cloud companies; step 3: the key.
   $('ttsLocalChoice').classList.toggle('on', ttsEngine === 'local');
   $('ttsCloudChoice').classList.toggle('on', ttsEngine !== 'local' && !!keyOf(TTS[ttsEngine]));
-  const list = $('ttsList'); list.innerHTML = '';
-  Object.entries(TTS).filter(([id]) => id !== 'local').forEach(([id, d]) => {
-    const b = document.createElement('button');
-    b.className = 'choice' + (id === ttsEngine && keyOf(d) ? ' on' : '');
-    b.innerHTML = `<b>${d.name}${keyOf(d) ? ' <span class="tag">יש מפתח</span>' : ''}</b><span>${d.desc}</span>`;
-    b.onclick = () => showTtsKeyStep(id);
-    list.appendChild(b);
-  });
+  fillCompanyList($('ttsList'), TTS, ttsEngine, useTtsCompany, showTtsKeyStep);
   showTtsStep(1);
   openOverlay('ttsSetup');
 }
 function showTtsStep(n) { [1,2,3].forEach(i => $('ttsStep' + i).classList.toggle('on', i === n)); }
-function showTtsKeyStep(id) {
+// Same as showKeyStep, for the reading-aloud dialog.
+function showTtsKeyStep(id, status = '') {
   pendingTts = id;
   const d = TTS[id], acc = ACCOUNTS[d.account];
   $('ttsKeyTitle').textContent = `המפתח של ${acc.name}`;
   $('ttsKeySteps').innerHTML = acc.steps.map(s => `<li>${s}</li>`).join('');
-  $('ttsKeyInput').value = keyOf(d);
-  setKeyStatus('ttsKeyStatus', '');
+  $('ttsKeyInput').value = '';
+  setKeyStatus('ttsKeyStatus', status, status ? 'err' : '');
   showTtsStep(3);
+  setTimeout(() => $('ttsKeyInput').focus(), 50);
 }
 async function saveTtsSetup() {
-  if (!(await checkAndSaveKey(TTS[pendingTts], 'ttsKeyInput', 'ttsKeyStatus', 'ttsKeySaveBtn'))) return;
+  if (await checkAndSaveKey(TTS[pendingTts], 'ttsKeyInput', 'ttsKeyStatus', 'ttsKeySaveBtn')) useTtsCompany(pendingTts);
+}
+// Switch to a cloud reading company whose key was just checked
+// (the ElevenLabs check also refreshes the account's voice list).
+function useTtsCompany(id) {
   TTS.elevenlabs.voices = JSON.parse(localStorage.getItem('el_voices') || '[]');
-  chooseTts(pendingTts);
+  chooseTts(id);
 }
 function chooseTts(id) {
   ttsEngine = id;

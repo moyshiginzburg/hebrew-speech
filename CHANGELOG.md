@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-11 (saved keys: one tap to switch provider)
+
+### Changed
+- In both setup dialogs, picking a cloud company that already has a saved key
+  no longer opens the key screen: the page re-checks the saved key with the
+  company ("⏳ בודק את המפתח השמור..." on that button) and switches to it at
+  once. Each company keeps its own key, so switching back and forth never
+  asks for a key again.
+- If the saved key fails the check, an empty key screen opens with the reason
+  ("המפתח השמור כבר לא עובד..." or no internet).
+- To replace a working key, a small "להכניס מפתח אחר" link appears under each
+  company that has a saved key. The key screen now always opens empty (it no
+  longer shows the old key as dots).
+- No offline rebuild needed: the offline files have no cloud engines.
+
 ## 2026-12-11 (link to the site in the offline files)
 
 ### Added
