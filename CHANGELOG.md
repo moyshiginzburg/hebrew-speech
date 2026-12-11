@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-11 (renamed to hebrew-speech)
+
+### Changed
+- Repository and folder renamed from `speech-to-text` to `hebrew-speech`,
+  because the page now also reads text aloud. The site moved to
+  https://moyshiginzburg.github.io/hebrew-speech/ (the old Pages address
+  is not redirected). Offline-file links, README and repo description updated.
+  Saved keys and cached models are kept (same origin).
+
 ## 2026-12-11 (on-device reading aloud)
 
 ### Added

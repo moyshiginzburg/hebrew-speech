@@ -1,6 +1,6 @@
-# ✍️ Speech-to-Text
+# ✍️ Hebrew Speech
 
-[**🌐 Click here to access the app**](https://moyshiginzburg.github.io/speech-to-text/)
+[**🌐 Click here to access the app**](https://moyshiginzburg.github.io/hebrew-speech/)
 
 An advanced speech-to-text system, enabling real-time dictation and audio file transcription via the browser, with an emphasis on the Hebrew language.
 The application runs directly without installation and is completely secure - your API keys are saved locally on your browser only.
@@ -20,7 +20,7 @@ The application runs directly without installation and is completely secure - yo
 
 ## 🚀 How to Get Started?
 
-1. Go to the [**App Hosted on GitHub Pages**](https://moyshiginzburg.github.io/speech-to-text/).
+1. Go to the [**App Hosted on GitHub Pages**](https://moyshiginzburg.github.io/hebrew-speech/).
 2. On the first visit, choose **"חינם, במחשב שלי"** (free, on-device, no key) or **"בענן"** (pick ElevenLabs or Groq, follow the short steps to get a key and paste it; the key is checked and stored only in your browser).
 3. Press the big microphone and speak, or press **"יש לי הקלטה — לתמלל קובץ"** to transcribe a file.
 4. Use the buttons under the text to copy, save, read aloud or clear it. To change the engine later, press **"החלפה"** at the bottom.
