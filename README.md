@@ -9,31 +9,26 @@ The application runs directly without installation and is completely secure - yo
 
 - **Continuous Real-Time Dictation:** Simply click the microphone and start speaking.
 - **File Transcription (Upload):** Support for uploading audio and video files (MP3, WAV, M4A, OGG, etc.) for automatic transcription.
-- **Support for A Variety of Leading Transcription Engines:**
-  - ⚡ **ElevenLabs** (Scribe v2 Realtime) - Next-generation speech recognition, extremely fast and accurate (Requires API Key).
-  - 🎯 **Deepgram** (Nova-3) - A fast and accurate real-time alternative (Requires API Key).
-  - 🔍 **Google Web Speech API** - Free, works only in the Chrome browser.
-  - 🇮🇱 **ivrit.ai** (Whisper) - Transcription based on a Whisper model trained specifically for Hebrew (Files only, requires Token in HuggingFace).
-  - 🤖 **OpenAI** (Whisper-1) - Reliable multilingual voice recognition from OpenAI (Files only).
-  - ☁️ **Azure Speech-to-Text** - Microsoft Azure speech recognition service, high accuracy and multi-language support (Files only, requires API Key + Azure Region).
-  - ✨ **Gemini** (Google AI) - Transcription using Google's Gemini language model, including punctuation and line breaks (Files only, requires API Key).
-  - 🌊 **Local Hebrew** (zipformer2-66m-streaming-he, ivrit.ai) - A small Hebrew model that runs entirely in the browser: live dictation and files, no API key, audio never leaves the device. The model (~72MB) is downloaded once from Hugging Face and cached. Accuracy is close to the large ivrit.ai Whisper models.
-- **Built for non-technical users:** One big microphone button, one "transcribe a file" button, large text and plain-Hebrew messages. The engine and API keys are chosen once in a short first-visit question ("free, on my computer" or "in the cloud") and are otherwise hidden behind a single "החלפה" link. The transcript is editable and survives a page refresh.
-- **Text-to-Speech:** A second, equal tab reads text aloud with Gemini, ElevenLabs, OpenAI or Azure (API key required), with voice and speed choices and an option to save the audio.
+- **Transcription engines (deliberately few):**
+  - 🌊 **On my computer** (zipformer2-66m-streaming-he, ivrit.ai) - The default. A small Hebrew model that runs entirely in the browser: live dictation and files, no API key, audio never leaves the device. The model (~72MB) is downloaded once from Hugging Face and cached.
+  - ⚡ **ElevenLabs** (Scribe v3 / Scribe v3 Live) - Paid, the most accurate in Hebrew. Live dictation and files (API key required).
+  - 🆓 **Groq** (Whisper large-v3) - Free tier (about 8 hours of audio a day, no credit card). Files only, up to 25MB (API key required).
+- **Built for non-technical users:** One big microphone button, one "transcribe a file" button, large text and plain-Hebrew messages. The engine and API keys are chosen once in a short first-visit question ("free, on my computer" or "in the cloud") and are otherwise hidden behind a single "החלפה" link. Each cloud provider shows short step-by-step instructions for getting a key, and a pasted key is checked with the provider before it is saved ("✓ המפתח עובד" or a clear error). The transcript is editable and survives a page refresh.
+- **Text-to-Speech:** A second, equal tab reads text aloud with ElevenLabs (Eleven v4, paid, the voices of the user's own account) or Gemini (Gemini 3.8 Flash TTS, has a free tier), with a voice choice, a speed choice (Gemini only) and an option to save the audio.
 - **Offline version (no internet at all):** A link at the bottom of the page ("יש לכם מחשב בלי אינטרנט?") downloads one self-contained HTML file (~80MB) with the on-device model built in. Copy it to a computer with no internet and double-click it (Chrome or Edge); it transcribes from the microphone or files with no network access.
 - **Quick Copy and Download:** One click to copy the text or download it as a text file to your computer.
 
 ## 🚀 How to Get Started?
 
 1. Go to the [**App Hosted on GitHub Pages**](https://moyshiginzburg.github.io/speech-to-text/).
-2. On the first visit, choose **"חינם, במחשב שלי"** (free, on-device, no key) or **"בענן"** (pick a provider and paste its API key; the key is stored only in your browser).
+2. On the first visit, choose **"חינם, במחשב שלי"** (free, on-device, no key) or **"בענן"** (pick ElevenLabs or Groq, follow the short steps to get a key and paste it; the key is checked and stored only in your browser).
 3. Press the big microphone and speak, or press **"יש לי הקלטה — לתמלל קובץ"** to transcribe a file.
 4. Use the buttons under the text to copy, save, read aloud or clear it. To change the engine later, press **"החלפה"** at the bottom.
 
 ## 🛠️ Technologies and Structure
 The application is lightweight, with no heavy third-party dependencies, built entirely using:
 - **Vanilla Web Technologies:** A single `index.html` (HTML, CSS, plain JavaScript, no build step). The only external library is onnxruntime-web, loaded from a CDN by the on-device engine.
-- **Web Audio API & WebSockets:** Capturing audio at the bit level through the microphone and transmitting it directly for transcription via live streaming with WebSockets for optimal performance (ElevenLabs and Deepgram).
+- **Web Audio API & WebSockets:** One shared AudioWorklet captures raw microphone samples. The on-device engine gets them directly; for ElevenLabs live the page first gets a single-use token with the user's key, opens the realtime WebSocket, and streams the audio as 16 kHz PCM.
 - **On-device Hebrew engine:** `zipformer-worker.js` is a Web Worker that runs the model with [onnxruntime-web](https://onnxruntime.ai/) (WASM): it resamples the audio to 16 kHz, computes Kaldi-style fbank features, runs the streaming encoder in 1.28-second chunks, and decodes text with greedy transducer search. `index.html` sends it microphone audio (through an AudioWorklet) or a decoded file, and shows the text it returns.
 - **Responsive Design:** A clean, meticulously designed responsive experience with full support for mobile and wide screens.
 

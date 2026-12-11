@@ -21,13 +21,15 @@
       (text to speech).
     - Speech to text: on the first visit a dialog asks "free on my computer"
       (the on-device ivrit.ai model in zipformer-worker.js, no key) or "in the
-      cloud" (pick a provider and paste its API key). The choice and keys are
-      saved in localStorage. Live dictation streams microphone audio to the
-      chosen engine; files are sent whole. The text is editable and is also
-      saved in localStorage so a refresh never loses it.
-    - Text to speech: the text is sent to the chosen cloud provider (Gemini,
-      ElevenLabs, OpenAI or Azure, key required) and the returned audio is
-      played and can be saved.
+      cloud". The cloud list is deliberately short: ElevenLabs (paid, most
+      accurate, live + files) and Groq (free tier, Whisper, files only).
+      A pasted key is checked against the provider before it is saved, so the
+      user knows right away whether it works. The choice and keys are saved in
+      localStorage. Live dictation streams microphone audio to the chosen
+      engine; files are sent whole. The text is editable and is also saved in
+      localStorage so a refresh never loses it.
+    - Text to speech: the text is sent to ElevenLabs (paid) or Gemini (has a
+      free tier) and the returned audio is played and can be saved.
     - All API calls go straight from the browser to the provider; keys never
       leave the user's browser except to that provider.
 -->
@@ -173,6 +175,10 @@
   .back { margin-bottom:10px; }
   .hint { font-size:16px; color:var(--ink-2); margin:8px 0 14px; }
   .hint a { color:var(--brand); }
+  .steps { margin:0 0 14px; padding-inline-start:22px; color:var(--ink-2); font-size:16px; line-height:1.6; }
+  .steps a { color:var(--brand); }
+  .key-status { min-height:1.4em; margin:8px 0 10px; font-size:16px; }
+  .key-status.err { color:var(--err); } .key-status.ok { color:var(--ok); }
   .dialog .btn { margin-top:8px; }
 </style>
 </head>
@@ -228,7 +234,7 @@
         <label class="f" for="ttsVoice">איזה קול?</label>
         <select id="ttsVoice" class="f" onchange="localStorage.setItem('tts_voice_'+ttsEngine,this.value)"></select>
       </div>
-      <div>
+      <div id="speedBox">
         <label class="f">מהירות</label>
         <div class="speed" id="speedBtns">
           <button data-v="0.8" onclick="setSpeed(0.8)">איטי</button>
@@ -259,37 +265,30 @@
       <p class="sub">בוחרים פעם אחת. אפשר לשנות אחר כך בכל רגע.</p>
       <button class="choice" onclick="chooseStt('zipformer')">
         <b>🏠 חינם, במחשב שלי <span class="tag">מומלץ</span></b>
-        <span>בלי הרשמה ובלי מפתח. ההקלטה לא יוצאת מהמחשב. בפעם הראשונה יש הורדה חד־פעמית (בערך 72MB).</span>
+        <span>בלי הרשמה ובלי מפתח. ההקלטה לא יוצאת מהמחשב.</span>
       </button>
       <button class="choice" onclick="showSttStep(2)">
         <b>☁️ בענן — דרך חברה חיצונית</b>
-        <span>צריך מפתח (קוד גישה) מהחברה. מתאים למי שכבר יש לו מפתח כזה.</span>
+        <span>צריך מפתח (קוד גישה) מהחברה. יש גם אפשרות חינמית.</span>
       </button>
     </div>
 
     <div id="sttStep2" class="step">
       <button class="link back" onclick="showSttStep(1)">→ חזרה</button>
       <h2>איזו חברה?</h2>
-      <p class="sub">בחרו את החברה שיש לכם ממנה מפתח.</p>
+      <p class="sub">יש שתי אפשרויות:</p>
       <div id="cloudList"></div>
     </div>
 
     <div id="sttStep3" class="step">
       <button class="link back" onclick="showSttStep(2)">→ חזרה</button>
       <h2 id="keyTitle">הדביקו את המפתח</h2>
-      <p class="sub">המפתח נשמר רק בדפדפן שלכם, ונשלח רק לחברה עצמה.</p>
+      <p class="sub">אין לכם מפתח? כך משיגים אחד:</p>
+      <ol id="keySteps" class="steps"></ol>
       <input id="keyInput" class="f" type="password" dir="ltr" autocomplete="off" placeholder="הדביקו כאן את המפתח">
-      <div id="azureRegionBox" style="display:none;margin-top:10px;">
-        <label class="f" for="azureRegion">אזור Azure</label>
-        <select id="azureRegion" class="f">
-          <option value="israelcentral">Israel Central</option>
-          <option value="eastus">East US</option>
-          <option value="westeurope">West Europe</option>
-          <option value="francecentral">France Central</option>
-        </select>
-      </div>
-      <p class="hint">אין לכם מפתח? <a id="keyLink" target="_blank" rel="noopener">לחצו כאן כדי להשיג אחד</a></p>
-      <button class="btn btn-main" onclick="saveSttKey()">שמירה והתחלה</button>
+      <p id="keyStatus" class="key-status"></p>
+      <button id="keySaveBtn" class="btn btn-main" onclick="saveSttKey()">בדיקה ושמירה</button>
+      <p class="hint">המפתח נשמר רק בדפדפן שלכם, ונשלח רק לחברה עצמה.</p>
     </div>
   </div>
 </div>
@@ -306,27 +305,12 @@
     <div id="ttsStep2" class="step">
       <button class="link back" onclick="showTtsStep(1)">→ חזרה</button>
       <h2 id="ttsKeyTitle">הדביקו את המפתח</h2>
-      <p class="sub">המפתח נשמר רק בדפדפן שלכם, ונשלח רק לחברה עצמה.</p>
+      <p class="sub">אין לכם מפתח? כך משיגים אחד:</p>
+      <ol id="ttsKeySteps" class="steps"></ol>
       <input id="ttsKeyInput" class="f" type="password" dir="ltr" autocomplete="off" placeholder="הדביקו כאן את המפתח">
-      <div id="ttsRegionBox" style="display:none;margin-top:10px;">
-        <label class="f" for="ttsRegion">אזור Azure</label>
-        <select id="ttsRegion" class="f">
-          <option value="israelcentral">Israel Central</option>
-          <option value="eastus">East US</option>
-          <option value="westeurope">West Europe</option>
-          <option value="francecentral">France Central</option>
-        </select>
-      </div>
-      <div id="ttsModelBox" style="margin-top:10px;">
-        <label class="f" for="ttsModel">איכות</label>
-        <select id="ttsModel" class="f"></select>
-      </div>
-      <div id="ttsStyleBox" style="margin-top:10px;">
-        <label class="f" for="ttsStyle">סגנון דיבור (לא חובה, באנגלית)</label>
-        <input id="ttsStyle" class="f" dir="ltr" placeholder="warmly / calmly / cheerfully">
-      </div>
-      <p class="hint">אין לכם מפתח? <a id="ttsKeyLink" target="_blank" rel="noopener">לחצו כאן כדי להשיג אחד</a></p>
-      <button class="btn btn-main" style="background:var(--tts);border-color:var(--tts);" onclick="saveTtsSetup()">שמירה</button>
+      <p id="ttsKeyStatus" class="key-status"></p>
+      <button id="ttsKeySaveBtn" class="btn btn-main" style="background:var(--tts);border-color:var(--tts);" onclick="saveTtsSetup()">בדיקה ושמירה</button>
+      <p class="hint">המפתח נשמר רק בדפדפן שלכם, ונשלח רק לחברה עצמה.</p>
     </div>
   </div>
 </div>
@@ -335,30 +319,61 @@
 /* ============================================================
    ENGINE DEFINITIONS
 ============================================================ */
-// Speech-to-text engines. `live` = microphone dictation, `file` = upload.
-const STT = {
-  zipformer: { name:'המחשב שלי (חינם)', live:true, file:true },
-  elevenlabs:{ name:'ElevenLabs', desc:'מדויק מאוד בעברית. דיבור חי וקבצים.', live:true, file:true,
-               lsKey:'elevenlabs_api_key', link:'https://elevenlabs.io/app/settings/api-keys' },
-  deepgram:  { name:'Deepgram', desc:'מהיר. דיבור חי וקבצים.', live:true, file:true,
-               lsKey:'deepgram_api_key', link:'https://console.deepgram.com/' },
-  gemini:    { name:'Gemini (גוגל)', desc:'יש מסלול חינמי. קבצים בלבד.', live:false, file:true,
-               lsKey:'gemini_api_key', link:'https://aistudio.google.com/apikey' },
-  openai:    { name:'OpenAI', desc:'קבצים בלבד.', live:false, file:true,
-               lsKey:'openai_api_key', link:'https://platform.openai.com/api-keys' },
-  ivrit:     { name:'Ivrit.ai', desc:'מודל ישראלי. קבצים בלבד.', live:false, file:true,
-               lsKey:'ivrit_api_key', link:'https://huggingface.co/settings/tokens' },
-  azure:     { name:'Azure (מיקרוסופט)', desc:'קבצים בלבד.', live:false, file:true,
-               lsKey:'azure_api_key', link:'https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices' },
-  chrome:    { name:'Chrome (גוגל)', desc:'בלי מפתח, רק בדפדפן כרום. דיבור חי בלבד.', live:true, file:false }
+// Cloud accounts. One key per company, shared by speech-to-text and
+// text-to-speech. `steps` tells a non-technical user how to get a key.
+const ACCOUNTS = {
+  elevenlabs: {
+    name:'ElevenLabs', lsKey:'elevenlabs_api_key',
+    steps:[
+      'היכנסו ל-<a href="https://elevenlabs.io/app/sign-up" target="_blank" rel="noopener">ElevenLabs</a> והירשמו (אפשר עם חשבון גוגל).',
+      'פתחו את <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">דף המפתחות</a> ולחצו "Create Key". השאירו את כל ההרשאות פתוחות.',
+      'העתיקו את המפתח והדביקו אותו כאן למטה.'
+    ]
+  },
+  groq: {
+    name:'Groq', lsKey:'groq_api_key',
+    steps:[
+      'היכנסו ל-<a href="https://console.groq.com/login" target="_blank" rel="noopener">Groq</a> והירשמו (אפשר עם חשבון גוגל). לא צריך כרטיס אשראי.',
+      'פתחו את <a href="https://console.groq.com/keys" target="_blank" rel="noopener">דף המפתחות</a> ולחצו "Create API Key".',
+      'העתיקו את המפתח והדביקו אותו כאן למטה.'
+    ]
+  },
+  gemini: {
+    name:'Gemini (גוגל)', lsKey:'gemini_api_key',
+    steps:[
+      'היכנסו ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> עם חשבון הגוגל שלכם.',
+      'לחצו "Create API key".',
+      'העתיקו את המפתח והדביקו אותו כאן למטה.'
+    ]
+  }
 };
 
-// Text-to-speech engines (all need an API key; keys are shared with STT).
+// Key checks: one cheap request that needs exactly the permission the feature
+// uses (an ElevenLabs key can be limited to transcription only, for example),
+// so a wrong or too-limited key is caught when it is saved.
+const checkElevenLabsStt = async (key) => readJson(await fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe', { method:'POST', headers:{ 'xi-api-key':key } }));
+const checkElevenLabsTts = async (key) => saveElevenLabsVoices(await readJson(await fetch('https://api.elevenlabs.io/v1/voices', { headers:{ 'xi-api-key':key } })));
+const checkGroq = async (key) => readJson(await fetch('https://api.groq.com/openai/v1/models', { headers:{ 'Authorization':`Bearer ${key}` } }));
+const checkGemini = async (key) => readJson(await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`));
+
+// Speech-to-text engines, in the order they are offered.
+// `live` = microphone dictation, `file` = upload.
+const STT = {
+  zipformer: { name:'המחשב שלי (חינם)', live:true, file:true },
+  elevenlabs:{ name:'ElevenLabs', account:'elevenlabs', check:checkElevenLabsStt, live:true, file:true,
+               desc:'מדויק יותר מהמחשב שלי. בתשלום.' },
+  groq:      { name:'Groq', account:'groq', check:checkGroq, live:false, file:true,
+               desc:'מהיר יותר מהמחשב שלי, אבל פחות מדויק. חינם. קבצים בלבד.' }
+};
+
+// Text-to-speech engines, in the order they are offered.
 const TTS = {
+  elevenlabs: {
+    name:'ElevenLabs', account:'elevenlabs', check:checkElevenLabsTts, desc:'הקולות הכי טבעיים. בתשלום.', speed:false,
+    voices:null   // the account's own voice list, loaded when the key is checked
+  },
   gemini: {
-    name:'Gemini (גוגל)', desc:'יש מסלול חינמי. קולות טבעיים.', lsKey:'gemini_api_key',
-    link:'https://aistudio.google.com/apikey', hasStyle:true,
-    models:[{ id:'gemini-2.5-flash-preview-tts', label:'רגילה (מהיר)' }, { id:'gemini-2.5-pro-preview-tts', label:'גבוהה (איטי יותר)' }],
+    name:'Gemini (גוגל)', account:'gemini', check:checkGemini, desc:'יש מסלול חינמי.', speed:true,
     voices:[
       { id:'Kore', label:'Kore — יציב וברור' }, { id:'Puck', label:'Puck — אנרגטי' },
       { id:'Charon', label:'Charon — רציני' }, { id:'Aoede', label:'Aoede — קליל' },
@@ -366,48 +381,32 @@ const TTS = {
       { id:'Sulafat', label:'Sulafat — חם' }, { id:'Zephyr', label:'Zephyr — בהיר' },
       { id:'Leda', label:'Leda — צעיר' }, { id:'Orus', label:'Orus — נחרץ' }
     ]
-  },
-  azure: {
-    name:'Azure (מיקרוסופט)', desc:'קולות בעברית ישראלית.', lsKey:'azure_api_key',
-    link:'https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices', needsRegion:true,
-    voices:[{ id:'he-IL-HilaNeural', label:'הילה — אישה' }, { id:'he-IL-AvriNeural', label:'אברי — גבר' }]
-  },
-  elevenlabs: {
-    name:'ElevenLabs', desc:'קולות טבעיים מאוד.', lsKey:'elevenlabs_api_key',
-    link:'https://elevenlabs.io/app/settings/api-keys',
-    voices:[
-      { id:'21m00Tcm4TlvDq8ikWAM', label:'Rachel — אישה, טבעי' }, { id:'EXAVITQu4vr4xnSDxMaL', label:'Bella — אישה, רך' },
-      { id:'MF3mGyEYCl7XYWbV9V6O', label:'Elli — אישה, חיובי' }, { id:'ErXwobaYiN019PkySvjV', label:'Antoni — גבר, נעים' },
-      { id:'TxGEqnHWrfWFTfGW9XjX', label:'Josh — גבר, עמוק' }, { id:'pNInz6obpgDQGcFmaJgB', label:'Adam — גבר, ברור' }
-    ]
-  },
-  openai: {
-    name:'OpenAI', desc:'', lsKey:'openai_api_key', link:'https://platform.openai.com/api-keys',
-    models:[{ id:'tts-1', label:'רגילה (מהיר)' }, { id:'tts-1-hd', label:'גבוהה' }, { id:'gpt-4o-mini-tts', label:'הכי טבעית' }],
-    voices:[
-      { id:'nova', label:'Nova — אישה, טבעי' }, { id:'shimmer', label:'Shimmer — אישה, עדין' },
-      { id:'alloy', label:'Alloy — ניטרלי' }, { id:'echo', label:'Echo — גבר, ברור' },
-      { id:'fable', label:'Fable — נעים' }, { id:'onyx', label:'Onyx — גבר, עמוק' }
-    ]
   }
 };
+
+// ElevenLabs voices differ per account, so the list comes from the account itself.
+function saveElevenLabsVoices(data) {
+  const gender = { female:'אישה', male:'גבר' };
+  const list = (data.voices || []).map(v => ({ id:v.voice_id, label:v.name + (gender[v.labels?.gender] ? ` — ${gender[v.labels.gender]}` : '') }));
+  localStorage.setItem('el_voices', JSON.stringify(list));
+}
+TTS.elevenlabs.voices = JSON.parse(localStorage.getItem('el_voices') || '[]');
 
 /* ============================================================
    STATE
 ============================================================ */
 let sttEngine = localStorage.getItem('el_engine');
 if (sttEngine && !STT[sttEngine]) sttEngine = 'zipformer'; // engines removed in the redesign
-let ttsEngine = TTS[localStorage.getItem('tts_engine')] ? localStorage.getItem('tts_engine') : 'gemini';
+let ttsEngine = TTS[localStorage.getItem('tts_engine')] ? localStorage.getItem('tts_engine') : 'elevenlabs';
 let ttsSpeed = 1;
 let pendingStt = null, pendingTts = null;           // provider being set up in a dialog
 let isRecording = false, busy = false;
-let mediaRecorder = null, socket = null, recognition = null, chromeLastFinalIdx = -1;
 let timerInterval = null, seconds = 0;
 let finalText = localStorage.getItem('stt_text') || ''; // saved transcript survives refresh
 let ttsBlobUrl = null, ttsExt = 'mp3';
 
 const $ = (id) => document.getElementById(id);
-const keyOf = (def) => (def && def.lsKey ? localStorage.getItem(def.lsKey) || '' : '');
+const keyOf = (def) => (def && def.account ? localStorage.getItem(ACCOUNTS[def.account].lsKey) || '' : '');
 
 /* ============================================================
    GENERAL UI
@@ -443,8 +442,8 @@ function openSttSetup() {
   Object.entries(STT).filter(([id]) => id !== 'zipformer').forEach(([id, d]) => {
     const b = document.createElement('button');
     b.className = 'choice' + (id === sttEngine ? ' on' : '');
-    b.innerHTML = `<b>${d.name}</b><span>${d.desc}</span>`;
-    b.onclick = () => (d.lsKey ? showKeyStep(id) : chooseStt(id));
+    b.innerHTML = `<b>${d.name}${keyOf(d) ? ' <span class="tag">יש מפתח</span>' : ''}</b><span>${d.desc}</span>`;
+    b.onclick = () => showKeyStep(id);
     list.appendChild(b);
   });
   showSttStep(1);
@@ -453,22 +452,41 @@ function openSttSetup() {
 function showSttStep(n) { [1,2,3].forEach(i => $('sttStep' + i).classList.toggle('on', i === n)); }
 function showKeyStep(id) {
   pendingStt = id;
-  const d = STT[id];
-  $('keyTitle').textContent = `הדביקו את המפתח של ${d.name}`;
+  const d = STT[id], acc = ACCOUNTS[d.account];
+  $('keyTitle').textContent = `המפתח של ${acc.name}`;
+  $('keySteps').innerHTML = acc.steps.map(s => `<li>${s}</li>`).join('');
   $('keyInput').value = keyOf(d);
-  $('keyLink').href = d.link;
-  $('azureRegionBox').style.display = id === 'azure' ? '' : 'none';
-  $('azureRegion').value = localStorage.getItem('azure_region') || 'israelcentral';
+  setKeyStatus('keyStatus', '');
   showSttStep(3);
   setTimeout(() => $('keyInput').focus(), 50);
 }
-function saveSttKey() {
-  const key = $('keyInput').value.trim();
-  if (!key) { $('keyInput').focus(); $('keyInput').style.borderColor = 'var(--err)'; return; }
-  $('keyInput').style.borderColor = '';
-  localStorage.setItem(STT[pendingStt].lsKey, key);
-  if (pendingStt === 'azure') localStorage.setItem('azure_region', $('azureRegion').value);
-  chooseStt(pendingStt);
+
+// Check a pasted key with the provider and save it only if it works.
+// Returns true on success; otherwise shows the reason under the input box.
+async function checkAndSaveKey(def, inputId, statusId, btnId) {
+  const acc = ACCOUNTS[def.account], key = $(inputId).value.trim();
+  if (!key) { setKeyStatus(statusId, 'הדביקו קודם את המפתח בתיבה.', 'err'); $(inputId).focus(); return false; }
+  $(btnId).disabled = true;
+  setKeyStatus(statusId, '⏳ בודק את המפתח...');
+  try {
+    await def.check(key);
+    localStorage.setItem(acc.lsKey, key);
+    setKeyStatus(statusId, '✓ המפתח עובד!', 'ok');
+    return true;
+  } catch (err) {
+    console.error(`[${def.account}] key check failed:`, err);
+    setKeyStatus(statusId, err instanceof TypeError
+      ? 'אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב.'
+      : 'המפתח לא עובד. ודאו שהעתקתם את כולו, בלי רווחים, ושכל ההרשאות שלו פתוחות. (' + (err.message || '') + ')', 'err');
+    return false;
+  } finally {
+    $(btnId).disabled = false;
+  }
+}
+function setKeyStatus(id, text, kind = '') { $(id).textContent = text; $(id).className = 'key-status ' + kind; }
+
+async function saveSttKey() {
+  if (await checkAndSaveKey(STT[pendingStt], 'keyInput', 'keyStatus', 'keySaveBtn')) chooseStt(pendingStt);
 }
 function chooseStt(id) {
   sttEngine = id;
@@ -567,20 +585,12 @@ function toggleRecording() {
 }
 function startRecording() {
   hideMsg();
-  if (sttEngine === 'elevenlabs') startElevenLabs();
-  else if (sttEngine === 'deepgram') startDeepgram();
-  else if (sttEngine === 'chrome') startChrome();
+  if (sttEngine === 'elevenlabs') startElevenLabsLive();
   else startZipformerLive();
 }
 function stopRecording() {
   isRecording = false;
-  if (socket) { const s = socket; socket = null; s.close(); }
-  if (mediaRecorder) {
-    if (mediaRecorder.state !== 'inactive') mediaRecorder.stop();
-    mediaRecorder.stream.getTracks().forEach(t => t.stop());
-    mediaRecorder = null;
-  }
-  if (recognition) { recognition.onend = null; recognition.stop(); recognition = null; }
+  stopElevenLabsLive();
   stopZipformerMic();
   clearInterval(timerInterval);
   setRecordingUI(false);
@@ -606,65 +616,123 @@ function micError() {
   showMsg('אין גישה למיקרופון. לחצו על סמל המנעול ליד כתובת האתר, ואשרו "מיקרופון".', 'err');
 }
 
-/* ── ElevenLabs / Deepgram (live, over WebSocket) ── */
-async function startSocketEngine(url, protocols, name, parse) {
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio:true }); } catch { micError(); return; }
-  setStatus('מתחבר...');
-  const ws = new WebSocket(url, protocols);
-  socket = ws;
-  ws.onopen = () => {
-    mediaRecorder = new MediaRecorder(stream);
-    mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0 && ws.readyState === 1) ws.send(e.data); };
-    mediaRecorder.start(250); onRecordingStarted();
-  };
-  ws.onmessage = (evt) => { const r = parse(JSON.parse(evt.data)); if (r) appendTranscript(r.text, r.final); };
-  ws.onerror = () => {
-    stream.getTracks().forEach(t => t.stop());
-    showMsg(`החיבור ל-${name} נכשל. ייתכן שהמפתח שגוי — לחצו "החלפה" למטה.`, 'err');
-    stopRecording();
-  };
-  ws.onclose = () => { if (socket === ws) stopRecording(); };
+// Open the microphone and call onChunk(Float32Array, sampleRate) about every
+// 100 ms with the raw samples (a tiny AudioWorklet forwards them).
+// Returns { stream, ctx }; close with closeMic().
+async function openMic(onChunk) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio:{ channelCount:1, echoCancellation:true, noiseSuppression:true } });
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    const code = `registerProcessor('mic-tap', class extends AudioWorkletProcessor {
+      process(inputs) { const ch = inputs[0][0]; if (ch) this.port.postMessage(ch.slice(0)); return true; }
+    });`;
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type:'application/javascript' })));
+    const tap = new AudioWorkletNode(ctx, 'mic-tap');
+    let pending = [], count = 0;
+    tap.port.onmessage = (e) => {
+      pending.push(e.data); count += e.data.length;
+      if (count < ctx.sampleRate / 10) return;
+      const buf = new Float32Array(count); let off = 0;
+      pending.forEach(p => { buf.set(p, off); off += p.length; });
+      pending = []; count = 0;
+      onChunk(buf, ctx.sampleRate);
+    };
+    ctx.createMediaStreamSource(stream).connect(tap);
+    return { stream, ctx };
+  } catch (err) {
+    closeMic({ stream, ctx });
+    throw err;
+  }
 }
-function startElevenLabs() {
-  startSocketEngine(`wss://api.elevenlabs.io/v1/scribe/realtime?model=scribe_v2_realtime&api_key=${keyOf(STT.elevenlabs)}`,
-    undefined, 'ElevenLabs', (d) => d.type === 'transcript' && d.transcript ? { text:d.transcript, final:d.is_final } : null);
-}
-function startDeepgram() {
-  startSocketEngine('wss://api.deepgram.com/v1/listen?model=nova-3&language=he&smart_format=true',
-    ['token', keyOf(STT.deepgram)], 'Deepgram', (d) => {
-      const text = d.channel?.alternatives?.[0]?.transcript;
-      return text ? { text, final:d.is_final } : null;
-    });
-}
+function closeMic(mic) { mic.stream.getTracks().forEach(t => t.stop()); mic.ctx.close(); }
 
-/* ── Chrome Web Speech (live) ── */
-function startChrome() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { showMsg('הדפדפן הזה לא תומך באפשרות הזו. פתחו את האתר בכרום, או לחצו "החלפה" ובחרו "חינם, במחשב שלי".', 'err'); return; }
-  recognition = new SR();
-  recognition.lang = 'he-IL'; recognition.interimResults = true; recognition.continuous = true;
-  chromeLastFinalIdx = -1;
-  recognition.onstart = () => { if (!isRecording) onRecordingStarted(); };
-  recognition.onresult = (event) => {
-    let interim = '';
-    for (let i = chromeLastFinalIdx + 1; i < event.results.length; i++) {
-      if (event.results[i].isFinal) { appendTranscript(event.results[i][0].transcript, true); chromeLastFinalIdx = i; }
-    }
-    for (let i = event.results.length - 1; i > chromeLastFinalIdx; i--) {
-      if (!event.results[i].isFinal) { interim = event.results[i][0].transcript; break; }
-    }
-    if (interim) appendTranscript(interim, false);
+/* ── ElevenLabs live (Scribe v3 Live, over WebSocket) ──
+   A browser WebSocket cannot carry the API key as a header, so the page
+   first asks ElevenLabs for a single-use token (with the key), then opens
+   the socket with that token. Microphone audio is converted to 16 kHz
+   16-bit PCM and sent as base64 `input_audio_chunk` messages. With the VAD
+   commit strategy the server finalizes each phrase on a pause:
+   `partial_transcript` = grey text in progress, `committed_transcript` = final. */
+let elLive = null;   // { ws, mic }
+
+async function startElevenLabsLive() {
+  let mic = null, ws = null;
+  const buffered = [];   // audio captured while the socket is still connecting
+  busy = true;
+  try {
+    mic = await openMic((f32, rate) => {
+      const msg = JSON.stringify({ message_type:'input_audio_chunk', audio_base_64:toPcm16Base64(f32, rate), commit:false, sample_rate:16000 });
+      if (ws && ws.readyState === 1) ws.send(msg); else buffered.push(msg);
+    });
+  } catch { busy = false; micError(); return; }
+  try {
+    setStatus('מתחבר...');
+    const { token } = await readJson(await fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe',
+      { method:'POST', headers:{ 'xi-api-key':keyOf(STT.elevenlabs) } }));
+    const params = new URLSearchParams({ model_id:'scribe_v3_live', token, audio_format:'pcm_16000', language_code:'he', commit_strategy:'vad' });
+    ws = new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?' + params);
+    await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error('החיבור נכשל.')); });
+    buffered.splice(0).forEach(m => ws.send(m));
+    elLive = { ws, mic };
+    ws.onmessage = (evt) => {
+      const d = JSON.parse(evt.data), t = d.message_type;
+      if (t === 'partial_transcript') appendTranscript(d.text, false);
+      else if (t === 'committed_transcript') appendTranscript(d.text, true);
+      else if (t !== 'session_started') {
+        console.error('[elevenlabs live]', d);
+        showMsg('ElevenLabs הפסיק לתמלל: ' + (d.error || d.message || t), 'err');
+        stopRecording();
+      }
+    };
+    ws.onclose = (e) => {
+      if (elLive && elLive.ws === ws && isRecording) {
+        console.error('[elevenlabs live] closed', e.code, e.reason);
+        showMsg('החיבור ל-ElevenLabs נסגר. ' + (e.reason || ''), 'err');
+        stopRecording();
+      }
+    };
+    busy = false;
+    onRecordingStarted();
+  } catch (err) {
+    busy = false;
+    closeMic(mic);
+    if (ws) ws.close();
+    console.error('[elevenlabs live]', err);
+    showMsg('לא הצלחנו להתחבר ל-ElevenLabs. ' + (err.message || '') + ' ייתכן שהמפתח שגוי — לחצו "החלפה" למטה.', 'err');
+    refreshSttUI();
+  }
+}
+// Stop the microphone, ask the server to finalize the last phrase, then close.
+function stopElevenLabsLive() {
+  if (!elLive) return;
+  const { ws, mic } = elLive;
+  elLive = null;
+  closeMic(mic);
+  if (ws.readyState !== 1) return;
+  ws.send(JSON.stringify({ message_type:'input_audio_chunk', audio_base_64:'', commit:true, sample_rate:16000 }));
+  const done = () => { clearTimeout(timer); ws.close(); };
+  const timer = setTimeout(done, 3000);
+  ws.onclose = null;
+  ws.onmessage = (evt) => {
+    const d = JSON.parse(evt.data);
+    if (d.message_type === 'partial_transcript') appendTranscript(d.text, false);
+    if (d.message_type === 'committed_transcript') { appendTranscript(d.text, true); done(); }
   };
-  recognition.onerror = (e) => {
-    if (e.error === 'not-allowed') micError();
-    if (e.error !== 'no-speech') stopRecording();
-  };
-  recognition.onend = () => {
-    chromeLastFinalIdx = -1;
-    if (isRecording && recognition) { try { recognition.start(); } catch { stopRecording(); } }
-  };
-  try { recognition.start(); } catch { showMsg('לא הצלחנו להתחיל להקשיב. נסו שוב.', 'err'); }
+}
+// Downsample float samples to 16 kHz (averaging each window) and encode as
+// base64 little-endian 16-bit PCM.
+function toPcm16Base64(f32, rate) {
+  const ratio = rate / 16000, n = Math.floor(f32.length / ratio), out = new Int16Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio));
+    let sum = 0; for (let j = a; j < b; j++) sum += f32[j];
+    const v = Math.max(-1, Math.min(1, sum / (b - a)));
+    out[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+  }
+  const bytes = new Uint8Array(out.buffer);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
 }
 
 /* ── On-device Hebrew (zipformer2-66m-streaming-he) ──
@@ -713,47 +781,29 @@ function zfError(message) {
 }
 
 async function startZipformerLive() {
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio:{ channelCount:1, echoCancellation:true, noiseSuppression:true } }); }
-  catch { micError(); return; }
   busy = true;
   try {
     setStatus('מכין... רגע אחד');
     await getZipformer();
     hideProgress();
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    // Tiny AudioWorklet that forwards the raw microphone samples to the page.
-    const code = `registerProcessor('zf-tap', class extends AudioWorkletProcessor {
-      process(inputs) { const ch = inputs[0][0]; if (ch) this.port.postMessage(ch.slice(0)); return true; }
-    });`;
-    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type:'application/javascript' })));
-    const src = ctx.createMediaStreamSource(stream);
-    const tap = new AudioWorkletNode(ctx, 'zf-tap');
-    // Group the 128-sample blocks into ~100 ms messages for the worker.
-    let pending = [], count = 0;
-    tap.port.onmessage = (e) => {
-      pending.push(e.data); count += e.data.length;
-      if (count < ctx.sampleRate / 10) return;
-      const buf = new Float32Array(count); let off = 0;
-      pending.forEach(p => { buf.set(p, off); off += p.length; });
-      pending = []; count = 0;
-      zfWorker.postMessage({ type:'audio', samples:buf, rate:ctx.sampleRate }, [buf.buffer]);
-    };
-    src.connect(tap);
-    zfMic = { stream, ctx };
-    busy = false;
-    onRecordingStarted();
   } catch (err) {
-    busy = false;
-    stream.getTracks().forEach(t => t.stop());
-    hideProgress(); refreshSttUI();
+    busy = false; hideProgress(); refreshSttUI();
     if (!err.reported) { console.error(err); showMsg('לא הצלחנו להתחיל להקשיב. נסו שוב.', 'err'); }
+    return;
   }
+  try {
+    zfMic = await openMic((buf, rate) => zfWorker.postMessage({ type:'audio', samples:buf, rate }, [buf.buffer]));
+  } catch (err) {
+    busy = false; refreshSttUI();
+    console.error(err); micError();
+    return;
+  }
+  busy = false;
+  onRecordingStarted();
 }
 function stopZipformerMic() {
   if (!zfMic) return;
-  zfMic.stream.getTracks().forEach(t => t.stop());
-  zfMic.ctx.close();
+  closeMic(zfMic);
   zfMic = null;
   if (zfWorker) zfWorker.postMessage({ type:'finish' });
 }
@@ -769,14 +819,13 @@ async function handleFile(file) {
   busy = true; $('micBtn').disabled = true; $('fileBtn').disabled = true;
   setStatus('⏳ עובד על הקובץ — זה יכול לקחת קצת זמן');
   try {
-    const run = { zipformer:transcribeZipformer, elevenlabs:transcribeCloud, deepgram:transcribeCloud,
-                  openai:transcribeOpenAI, ivrit:transcribeIvrit, azure:transcribeAzure, gemini:transcribeGemini }[sttEngine];
+    const run = { zipformer:transcribeZipformer, elevenlabs:transcribeElevenLabs, groq:transcribeGroq }[sttEngine];
     await run(file);
     showMsg('הקובץ תומלל. הטקסט מופיע למטה.', 'ok', 5000);
   } catch (err) {
     if (!err.reported) {
       console.error(err);
-      showMsg('התמלול לא הצליח. ' + (err.message || '') + (STT[sttEngine].lsKey ? ' ייתכן שהמפתח שגוי — לחצו "החלפה" למטה.' : ''), 'err');
+      showMsg('התמלול לא הצליח. ' + (err.message || '') + (STT[sttEngine].account ? ' ייתכן שהמפתח שגוי — לחצו "החלפה" למטה.' : ''), 'err');
     }
   }
   busy = false; $('micBtn').disabled = false; $('fileBtn').disabled = false;
@@ -814,57 +863,29 @@ async function readJson(resp) {
   return data;
 }
 
-async function transcribeCloud(file) {
+// ElevenLabs Scribe v3: the whole file in one request (multipart upload).
+async function transcribeElevenLabs(file) {
   setProgress(30, 'שולח את הקובץ...');
-  const key = keyOf(STT[sttEngine]);
-  const fd = new FormData(); fd.append('file', file); fd.append('model', 'scribe_v2');
-  const url = sttEngine === 'elevenlabs'
-    ? 'https://api.elevenlabs.io/v1/scribe'
-    : 'https://api.deepgram.com/v1/listen?model=nova-3&language=he&smart_format=true';
-  const data = await readJson(await fetch(url, { method:'POST', headers:{ 'xi-api-key':key, 'Authorization':`Token ${key}` }, body:fd }));
-  appendTranscript(sttEngine === 'elevenlabs' ? data.transcript : data.results.channels[0].alternatives[0].transcript, true);
-}
-async function transcribeOpenAI(file) {
-  setProgress(30, 'שולח את הקובץ...');
-  const fd = new FormData(); fd.append('file', file); fd.append('model', 'whisper-1'); fd.append('language', 'he');
-  const data = await readJson(await fetch('https://api.openai.com/v1/audio/transcriptions', { method:'POST', headers:{ 'Authorization':`Bearer ${keyOf(STT.openai)}` }, body:fd }));
-  appendTranscript(data.text, true);
-}
-async function transcribeIvrit(file) {
-  setProgress(30, 'שולח את הקובץ...');
-  const fd = new FormData(); fd.append('audio', file);
-  const data = await readJson(await fetch('https://api.ivrit.ai/api/transcribe', { method:'POST', headers:{ 'Authorization':`Bearer ${keyOf(STT.ivrit)}` }, body:fd }));
+  const fd = new FormData();
+  fd.append('file', file); fd.append('model_id', 'scribe_v3'); fd.append('language_code', 'he');
+  const data = await readJson(await fetch('https://api.elevenlabs.io/v1/speech-to-text',
+    { method:'POST', headers:{ 'xi-api-key':keyOf(STT.elevenlabs) }, body:fd }));
   if (!data.text) throw new Error('לא התקבל טקסט.');
   appendTranscript(data.text, true);
 }
-async function transcribeAzure(file) {
+// Groq Whisper large-v3 (OpenAI-compatible endpoint). Free tier accepts up to 25 MB.
+const GROQ_MAX_BYTES = 25 * 1024 * 1024;
+async function transcribeGroq(file) {
+  if (file.size > GROQ_MAX_BYTES) {
+    throw new Error(`הקובץ גדול מדי ל-Groq (${Math.round(file.size / 1048576)}MB, המקסימום 25MB). אפשר לתמלל אותו ב"המחשב שלי (חינם)" או ב-ElevenLabs.`);
+  }
   setProgress(30, 'שולח את הקובץ...');
-  const region = localStorage.getItem('azure_region') || 'israelcentral';
-  const url = `https://${region}.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2024-05-15-preview`;
-  const fd = new FormData(); fd.append('audio', file);
-  fd.append('definition', JSON.stringify({ locales:['he-IL'], profanityFilterMode:'None' }));
-  const data = await readJson(await fetch(url, { method:'POST', headers:{ 'Ocp-Apim-Subscription-Key':keyOf(STT.azure) }, body:fd }));
-  if (!data.combinedPhrases?.[0]) throw new Error('לא התקבל טקסט.');
-  appendTranscript(data.combinedPhrases[0].text, true);
-}
-async function transcribeGemini(file) {
-  setProgress(30, 'שולח את הקובץ...');
-  const base64Data = await new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(r.result.split(',')[1]); r.onerror = reject;
-    r.readAsDataURL(file);
-  });
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${keyOf(STT.gemini)}`;
-  const result = await readJson(await fetch(url, {
-    method:'POST', headers:{ 'Content-Type':'application/json' },
-    body:JSON.stringify({ contents:[{ parts:[
-      { text:'אנא תמלל את קובץ השמע המצורף בדיוק מילה במילה. אל תוסיף פרשנות — רק תמליל.' },
-      { inline_data:{ mime_type:file.type, data:base64Data } }
-    ] }] })
-  }));
-  const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error('לא התקבל טקסט.');
-  appendTranscript(text, true);
+  const fd = new FormData();
+  fd.append('file', file); fd.append('model', 'whisper-large-v3'); fd.append('language', 'he'); fd.append('response_format', 'json');
+  const data = await readJson(await fetch('https://api.groq.com/openai/v1/audio/transcriptions',
+    { method:'POST', headers:{ 'Authorization':`Bearer ${keyOf(STT.groq)}` }, body:fd }));
+  if (!data.text) throw new Error('לא התקבל טקסט.');
+  appendTranscript(data.text, true);
 }
 
 function setProgress(pct, label) {
@@ -892,29 +913,16 @@ function openTtsSetup() {
 function showTtsStep(n) { [1,2].forEach(i => $('ttsStep' + i).classList.toggle('on', i === n)); }
 function showTtsKeyStep(id) {
   pendingTts = id;
-  const d = TTS[id];
-  $('ttsKeyTitle').textContent = `המפתח של ${d.name}`;
+  const d = TTS[id], acc = ACCOUNTS[d.account];
+  $('ttsKeyTitle').textContent = `המפתח של ${acc.name}`;
+  $('ttsKeySteps').innerHTML = acc.steps.map(s => `<li>${s}</li>`).join('');
   $('ttsKeyInput').value = keyOf(d);
-  $('ttsKeyLink').href = d.link;
-  $('ttsRegionBox').style.display = d.needsRegion ? '' : 'none';
-  $('ttsRegion').value = localStorage.getItem('azure_region') || 'israelcentral';
-  $('ttsModelBox').style.display = d.models ? '' : 'none';
-  if (d.models) {
-    $('ttsModel').innerHTML = d.models.map(m => `<option value="${m.id}">${m.label}</option>`).join('');
-    $('ttsModel').value = localStorage.getItem('tts_model_' + id) || d.models[0].id;
-  }
-  $('ttsStyleBox').style.display = d.hasStyle ? '' : 'none';
-  $('ttsStyle').value = localStorage.getItem('tts_style') || '';
+  setKeyStatus('ttsKeyStatus', '');
   showTtsStep(2);
 }
-function saveTtsSetup() {
-  const d = TTS[pendingTts], key = $('ttsKeyInput').value.trim();
-  if (!key) { $('ttsKeyInput').focus(); $('ttsKeyInput').style.borderColor = 'var(--err)'; return; }
-  $('ttsKeyInput').style.borderColor = '';
-  localStorage.setItem(d.lsKey, key);
-  if (d.needsRegion) localStorage.setItem('azure_region', $('ttsRegion').value);
-  if (d.models) localStorage.setItem('tts_model_' + pendingTts, $('ttsModel').value);
-  if (d.hasStyle) localStorage.setItem('tts_style', $('ttsStyle').value.trim());
+async function saveTtsSetup() {
+  if (!(await checkAndSaveKey(TTS[pendingTts], 'ttsKeyInput', 'ttsKeyStatus', 'ttsKeySaveBtn'))) return;
+  TTS.elevenlabs.voices = JSON.parse(localStorage.getItem('el_voices') || '[]');
   ttsEngine = pendingTts;
   localStorage.setItem('tts_engine', ttsEngine);
   closeOverlay('ttsSetup');
@@ -927,6 +935,7 @@ function refreshTtsUI() {
   $('ttsVoice').innerHTML = d.voices.map(v => `<option value="${v.id}">${v.label}</option>`).join('');
   const saved = localStorage.getItem('tts_voice_' + ttsEngine);
   if (saved && d.voices.some(v => v.id === saved)) $('ttsVoice').value = saved;
+  $('speedBox').style.display = d.speed ? '' : 'none';
 }
 function setSpeed(v) {
   ttsSpeed = v;
@@ -944,16 +953,14 @@ function loadTranscript() {
 async function playTTS() {
   const text = $('ttsText').value.trim();
   if (!text) { showMsg('כתבו קודם טקסט בתיבה.', 'info', 3000); $('ttsText').focus(); return; }
-  if (!keyOf(TTS[ttsEngine])) { openTtsSetup(); return; }
+  if (!keyOf(TTS[ttsEngine]) || !$('ttsVoice').value) { openTtsSetup(); return; }
   stopTTS(); hideMsg();
   $('ttsPlayBtn').style.display = 'none'; $('ttsStopBtn').style.display = '';
   $('ttsStopBtn').textContent = '⏳ מכין את ההקראה...';
   const voice = $('ttsVoice').value;
   try {
     if (ttsEngine === 'gemini') await playGemini(text, voice);
-    else if (ttsEngine === 'elevenlabs') await playElevenLabs(text, voice);
-    else if (ttsEngine === 'openai') await playOpenAI(text, voice, ttsSpeed);
-    else await playAzure(text, voice, ttsSpeed);
+    else await playElevenLabs(text, voice);
   } catch (err) {
     console.error('TTS error:', err);
     showMsg('ההקראה לא הצליחה. ' + (err.message || '') + ' ייתכן שהמפתח שגוי — לחצו "החלפה" למטה.', 'err');
@@ -961,59 +968,32 @@ async function playTTS() {
   }
 }
 
+// Gemini 3.8 Flash TTS. Speed is passed as a speaking style; the model
+// returns a complete WAV file (base64) for a single request.
 async function playGemini(text, voice) {
-  const model = localStorage.getItem('tts_model_gemini') || TTS.gemini.models[0].id;
-  const style = localStorage.getItem('tts_style') || '';
-  const pace = ttsSpeed < 1 ? 'slowly' : ttsSpeed > 1 ? 'quickly' : '';
-  const how = [style, pace].filter(Boolean).join(' and ');
-  const data = await readJson(await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${keyOf(TTS.gemini)}`, {
-    method:'POST', headers:{ 'Content-Type':'application/json' },
+  const style = ttsSpeed < 1 ? 'speaking slowly and clearly' : ttsSpeed > 1 ? 'speaking quickly' : '';
+  const part = { text };
+  if (style) part.speech_metadata = { style };
+  const data = await readJson(await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent', {
+    method:'POST', headers:{ 'Content-Type':'application/json', 'x-goog-api-key':keyOf(TTS.gemini) },
     body:JSON.stringify({
-      contents:[{ parts:[{ text: how ? `Say ${how}: ${text}` : text }] }],
-      generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:voice } } } }
+      contents:[{ role:'user', parts:[part] }],
+      generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ voiceConfig:{ voice } } }
     })
   }));
-  const part = data.candidates?.[0]?.content?.parts?.[0];
-  const b64 = part?.inline_data?.data || part?.inlineData?.data;
+  const out = data.candidates?.[0]?.content?.parts?.[0];
+  const b64 = out?.inlineData?.data || out?.inline_data?.data;
   if (!b64) throw new Error('לא התקבל קול.');
-  const bytes = base64ToBytes(b64);
-  const isWav = bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46;
-  playBlob(isWav ? new Blob([bytes], { type:'audio/wav' }) : createWAV(bytes), 'wav');
+  playBlob(new Blob([base64ToBytes(b64)], { type:'audio/wav' }), 'wav');
 }
+// ElevenLabs Eleven v4 (supports Hebrew; has no speed setting).
 async function playElevenLabs(text, voice) {
-  const resp = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}`, {
+  const resp = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_128`, {
     method:'POST',
-    headers:{ 'xi-api-key':keyOf(TTS.elevenlabs), 'Content-Type':'application/json', 'Accept':'audio/mpeg' },
-    body:JSON.stringify({ text, model_id:'eleven_multilingual_v2', language_code:'he',
-      voice_settings:{ stability:0.5, similarity_boost:0.75 } })
+    headers:{ 'xi-api-key':keyOf(TTS.elevenlabs), 'Content-Type':'application/json' },
+    body:JSON.stringify({ text, model_id:'eleven_v4', language_code:'he' })
   });
   if (!resp.ok) await readJson(resp);
-  playBlob(await resp.blob(), 'mp3');
-}
-async function playOpenAI(text, voice, speed) {
-  const model = localStorage.getItem('tts_model_openai') || 'tts-1';
-  const body = { model, input:text, voice };
-  if (model === 'gpt-4o-mini-tts') body.instructions = 'Read this Hebrew text naturally with clear Israeli pronunciation and proper intonation.' + (speed !== 1 ? (speed < 1 ? ' Speak slowly.' : ' Speak quickly.') : '');
-  else body.speed = speed;
-  const resp = await fetch('https://api.openai.com/v1/audio/speech', {
-    method:'POST', headers:{ 'Authorization':`Bearer ${keyOf(TTS.openai)}`, 'Content-Type':'application/json' },
-    body:JSON.stringify(body)
-  });
-  if (!resp.ok) await readJson(resp);
-  playBlob(await resp.blob(), 'mp3');
-}
-async function playAzure(text, voice, speed) {
-  const rate = Math.round((speed - 1) * 100);
-  const esc = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
-  const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='he-IL'>`
-             + `<voice name='${voice}'><prosody rate='${rate >= 0 ? '+' : ''}${rate}%'>${esc}</prosody></voice></speak>`;
-  const region = localStorage.getItem('azure_region') || 'israelcentral';
-  const resp = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
-    method:'POST',
-    headers:{ 'Ocp-Apim-Subscription-Key':keyOf(TTS.azure), 'Content-Type':'application/ssml+xml', 'X-Microsoft-OutputFormat':'audio-16khz-128kbitrate-mono-mp3' },
-    body:ssml
-  });
-  if (!resp.ok) throw new Error(`(שגיאה ${resp.status}, אזור ${region})`);
   playBlob(await resp.blob(), 'mp3');
 }
 
@@ -1026,18 +1006,6 @@ function playBlob(blob, ext) {
   audio.play().catch(() => { resetTTSPlayUI(); showMsg('ההקראה מוכנה — לחצו ▶ בנגן.', 'info', 4000); });
   audio.onended = resetTTSPlayUI;
   $('ttsDlBtn').style.display = '';
-}
-// Wrap raw 16-bit PCM (Gemini's default output) in a WAV header.
-function createWAV(pcm, sampleRate = 24000, bitsPerSample = 16, channels = 1) {
-  const buf = new ArrayBuffer(44 + pcm.length), v = new DataView(buf);
-  const wr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
-  wr(0,'RIFF'); v.setUint32(4, 36 + pcm.length, true); wr(8,'WAVE');
-  wr(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,channels,true);
-  v.setUint32(24,sampleRate,true); v.setUint32(28,sampleRate*channels*bitsPerSample/8,true);
-  v.setUint16(32,channels*bitsPerSample/8,true); v.setUint16(34,bitsPerSample,true);
-  wr(36,'data'); v.setUint32(40,pcm.length,true);
-  new Uint8Array(buf).set(pcm, 44);
-  return new Blob([buf], { type:'audio/wav' });
 }
 function base64ToBytes(b64) {
   const bin = atob(b64), bytes = new Uint8Array(bin.length);
@@ -1061,7 +1029,7 @@ function downloadTTSAudio() {
 renderTranscript('');
 refreshTtsUI();
 // First visit, or a saved cloud engine whose key is missing: ask how to transcribe.
-if (!sttEngine || (STT[sttEngine].lsKey && !keyOf(STT[sttEngine]))) {
+if (!sttEngine || (STT[sttEngine].account && !keyOf(STT[sttEngine]))) {
   sttEngine = sttEngine || 'zipformer';
   refreshSttUI();
   openSttSetup();

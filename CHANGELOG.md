@@ -1,5 +1,39 @@
 # Changelog
 
+## 2026-12-11 (cloud providers)
+
+### Changed
+- The cloud list is now short on purpose: ElevenLabs first (paid, most
+  accurate) and Groq second (free tier). Text to speech: ElevenLabs first,
+  Gemini second (free tier).
+- ElevenLabs speech to text rewritten to the current API: files go to
+  `/v1/speech-to-text` with `scribe_v3` (the old `/v1/scribe` address no
+  longer exists); live dictation gets a single-use token, opens
+  `/v1/speech-to-text/realtime` with `scribe_v3_live`, and streams 16 kHz PCM
+  (it used to send the raw key and WebM chunks, which the API rejects).
+- ElevenLabs text to speech uses `eleven_v4` (the old `eleven_multilingual_v2`
+  does not support Hebrew) and the voices of the user's own account, loaded
+  when the key is checked (the old hard-coded voice IDs were legacy voices).
+  Eleven v4 has no speed setting, so the speed buttons are hidden for it.
+- Gemini text to speech uses `gemini-3.8-flash-tts` (WAV output) instead of
+  the old 2.5 preview models; the quality and style options were removed.
+- The microphone capture is shared by the on-device engine and ElevenLabs.
+
+### Added
+- Groq (Whisper large-v3) for file transcription, with a clear message for
+  files over the 25 MB free-tier limit.
+- Short step-by-step "how to get a key" instructions for each provider, and a
+  key check with the provider before the key is saved. The check needs exactly
+  the permission the feature uses (ElevenLabs transcription: a realtime token;
+  ElevenLabs reading aloud: the voice list), so a key limited to transcription
+  is accepted for transcription.
+
+### Removed
+- Deepgram, OpenAI, Ivrit.ai (its API address does not exist), Azure (its
+  default region had no Speech endpoint) and Chrome Web Speech from speech to
+  text; OpenAI (all its speech models shut down on 2027-01-06) and Azure from
+  text to speech.
+
 ## 2026-12-11 (credit)
 
 ### Added
