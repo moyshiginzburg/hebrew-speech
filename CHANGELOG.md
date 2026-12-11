@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 (credit)
+
+### Added
+- A small, faint "Built by Moyshi" credit (mailto link) at the bottom of the
+  page, also in the offline file, matching the author's other projects.
+
 ## 2026-12-11 (offline version)
 
 ### Added
