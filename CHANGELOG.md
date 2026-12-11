@@ -13,6 +13,11 @@
 - To replace a working key, a small "להכניס מפתח אחר" link appears under each
   company that has a saved key. The key screen now always opens empty (it no
   longer shows the old key as dots).
+- A saved key can be deleted: the key screen of a company with a saved key
+  has a quiet "למחוק את המפתח השמור" link at the bottom, which asks once in
+  place ("כן, למחוק" / "ביטול", no browser pop-up). A tab whose engine used
+  that key (an ElevenLabs key serves both tabs) goes back to "המחשב שלי
+  (חינם)", and a message says so.
 - No offline rebuild needed: the offline files have no cloud engines.
 
 ## 2026-12-11 (link to the site in the offline files)

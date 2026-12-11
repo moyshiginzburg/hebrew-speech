@@ -172,6 +172,8 @@
   .choice b { display:block; font-size:20px; }
   .choice span { color:var(--ink-2); font-size:16px; }
   .choice .tag { display:inline-block; font-size:14px; background:var(--ok-soft); color:var(--ok); border-radius:8px; padding:0 8px; margin-inline-start:6px; }
+  .key-delete { text-align:center; font-size:15px; color:var(--ink-2); }
+  .key-delete .danger { color:var(--err); font-weight:700; }
   .replace-key { display:block; margin:-6px 8px 12px auto; font-size:15px; color:var(--ink-2); }
   .step { display:none; }
   .step.on { display:block; }
@@ -297,6 +299,7 @@
       <p id="keyStatus" class="key-status"></p>
       <button id="keySaveBtn" class="btn btn-main" onclick="saveSttKey()">בדיקה ושמירה</button>
       <p class="hint">המפתח נשמר רק בדפדפן שלכם, ונשלח רק לחברה עצמה.</p>
+      <div id="keyDelete" class="key-delete"></div>
     </div>
   </div>
 </div>
@@ -331,6 +334,7 @@
       <p id="ttsKeyStatus" class="key-status"></p>
       <button id="ttsKeySaveBtn" class="btn btn-main" style="background:var(--tts);border-color:var(--tts);" onclick="saveTtsSetup()">בדיקה ושמירה</button>
       <p class="hint">המפתח נשמר רק בדפדפן שלכם, ונשלח רק לחברה עצמה.</p>
+      <div id="ttsKeyDelete" class="key-delete"></div>
     </div>
   </div>
 </div>
@@ -477,6 +481,7 @@ function showKeyStep(id, status = '') {
   $('keySteps').innerHTML = acc.steps.map(s => `<li>${s}</li>`).join('');
   $('keyInput').value = '';
   setKeyStatus('keyStatus', status, status ? 'err' : '');
+  showDeleteKey('keyDelete', d);
   showSttStep(3);
   setTimeout(() => $('keyInput').focus(), 50);
 }
@@ -504,6 +509,40 @@ function fillCompanyList(list, engines, current, onReady, onNeedKey) {
       list.appendChild(r);
     }
   });
+}
+
+// A quiet "delete the saved key" link at the bottom of the key screen, shown
+// only when the company has a saved key. It asks once ("כן, למחוק" / "ביטול")
+// in place, with no browser pop-up, so a stray tap never deletes anything.
+function showDeleteKey(boxId, def) {
+  const box = $(boxId);
+  if (!keyOf(def)) { box.innerHTML = ''; return; }
+  box.innerHTML = '<button class="link">למחוק את המפתח השמור</button>';
+  box.querySelector('button').onclick = () => {
+    box.innerHTML = `למחוק את המפתח של ${ACCOUNTS[def.account].name} מהדפדפן הזה?<br>` +
+      '<button class="link danger">כן, למחוק</button> · <button class="link">ביטול</button>';
+    const [yes, no] = box.querySelectorAll('button');
+    yes.onclick = () => deleteKey(def.account);
+    no.onclick = () => showDeleteKey(boxId, def);
+  };
+}
+
+// Remove an account's saved key. A tab whose engine used that account goes
+// back to the free on-device engine (an ElevenLabs key serves both tabs).
+function deleteKey(account) {
+  localStorage.removeItem(ACCOUNTS[account].lsKey);
+  if (account === 'elevenlabs') { localStorage.removeItem('el_voices'); TTS.elevenlabs.voices = []; }
+  let moved = false;
+  if (STT[sttEngine] && STT[sttEngine].account === account) {
+    sttEngine = 'zipformer'; localStorage.setItem('el_engine', sttEngine); refreshSttUI(); moved = true;
+  }
+  if (TTS[ttsEngine].account === account) {
+    ttsEngine = 'local'; localStorage.setItem('tts_engine', ttsEngine); refreshTtsUI(); moved = true;
+  }
+  closeOverlay('sttSetup'); closeOverlay('ttsSetup');
+  console.log(`[${account}] saved key deleted`);
+  showMsg(`המפתח של ${ACCOUNTS[account].name} נמחק מהדפדפן הזה.` +
+    (moved ? ' מעכשיו העבודה נעשית ב"המחשב שלי (חינם)".' : ''), 'ok', 7000);
 }
 
 // Re-check a saved key with the provider (it may have been revoked or run out),
@@ -1028,6 +1067,7 @@ function showTtsKeyStep(id, status = '') {
   $('ttsKeySteps').innerHTML = acc.steps.map(s => `<li>${s}</li>`).join('');
   $('ttsKeyInput').value = '';
   setKeyStatus('ttsKeyStatus', status, status ? 'err' : '');
+  showDeleteKey('ttsKeyDelete', d);
   showTtsStep(3);
   setTimeout(() => $('ttsKeyInput').focus(), 50);
 }
