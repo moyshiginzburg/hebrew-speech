@@ -27,7 +27,9 @@
       user knows right away whether it works. The choice and keys are saved in
       localStorage. Live dictation streams microphone audio to the chosen
       engine; files are sent whole. The text is editable and is also saved in
-      localStorage so a refresh never loses it.
+      localStorage so a refresh never loses it. "ניקוי" never loses text
+      either: it moves it to "תמלולים קודמים", a history kept only in this
+      browser (up to 50 entries; each can be brought back or deleted).
     - Every engine also reports when each piece of text was said. These times
       are kept apart from the text (never shown) and are used only by the
       "שמירה" box's second choice, subtitles with times (a .vtt file); the
@@ -133,7 +135,13 @@
   #transcript:empty::before { content:attr(data-placeholder); color:var(--ink-3); }
   #transcript .partial { color:var(--ink-3); }
   .savebox { background:var(--card); border:2px solid var(--brand); border-radius:var(--radius); padding:14px; margin-top:10px; box-shadow:var(--shadow); }
-  .savebox[hidden] { display:none; }
+  .savebox[hidden], .hist-line[hidden] { display:none; }
+  #historyList { max-height:50vh; overflow-y:auto; margin-top:6px; }
+  .hist-item { border-top:1px solid var(--line); padding:10px 0; }
+  .hist-item .when { font-size:14px; color:var(--ink-3); }
+  .hist-item .preview { font-size:17px; margin:2px 0 4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .link.danger { color:var(--err); }
+  .hist-line .arrow { display:inline-block; width:1em; }
   .savebox h4 { margin:0 0 4px; font-size:18px; }
   .savebox .btn { width:100%; text-align:right; margin-top:8px; flex-direction:column; align-items:flex-start; gap:2px; }
   .savebox .btn b { font-size:18px; }
@@ -142,7 +150,7 @@
   .actions .btn .ic { font-size:24px; }
 
   /* ── Engine line ── */
-  .engine-line { text-align:center; color:var(--ink-3); font-size:15px; margin-top:16px; }
+  .engine-line, .hist-line { text-align:center; color:var(--ink-3); font-size:15px; margin-top:16px; }
   .credit { text-align:center; font-size:12px; color:var(--ink-3); opacity:.7; margin-top:28px; }
   .credit a { color:inherit; text-decoration:none; }
 
@@ -231,12 +239,18 @@
       <button class="btn" onclick="copyText()"><span class="ic">📋</span><span id="copyLbl">העתקה</span></button>
       <button class="btn" onclick="toggleSaveBox()"><span class="ic">💾</span>שמירה</button>
       <button class="btn" onclick="sendToTTS()"><span class="ic">🔊</span>הקראה</button>
-      <button class="btn btn-danger" onclick="clearText()"><span class="ic">🗑️</span>מחיקה</button>
+      <button class="btn" onclick="clearText()"><span class="ic">🧹</span>ניקוי</button>
     </div>
     <div id="saveBox" class="savebox" hidden>
       <h4>איך לשמור?</h4>
-      <button class="btn" onclick="downloadText()"><b>📄 טקסט רגיל</b></button>
-      <button class="btn" onclick="downloadVtt()"><b>🎬 כתוביות עם זמנים (VTT)</b></button>
+      <button class="btn" onclick="downloadText()"><b>טקסט רגיל</b></button>
+      <button class="btn" onclick="downloadVtt()"><b>כתוביות עם זמנים</b></button>
+    </div>
+
+    <div id="historyLine" class="hist-line" hidden><button class="link" onclick="toggleHistory()"><span id="historyArrow" class="arrow">◂</span> תמלולים קודמים (<span id="historyCount">0</span>)</button></div>
+    <div id="historyBox" class="savebox" hidden>
+      <button id="historyClearAll" class="link danger" onclick="clearHistory()">למחוק את כל ההיסטוריה</button>
+      <div id="historyList"></div>
     </div>
 
     <div class="engine-line">תמלול באמצעות: <b id="engineName"></b> · <button class="link" onclick="openSttSetup()">החלפה</button></div>
@@ -671,7 +685,7 @@ $('transcript').addEventListener('input', () => {
    Every engine also reports WHEN each piece of text was said. Those times are
    kept apart from the text, in `cues` ({s, e, t, spk}: start/end seconds, text,
    speaker number when known), and are never shown on screen; they are used only
-   by "כתוביות עם זמנים (VTT)". Each recording or file is one session; a new
+   by "כתוביות עם זמנים" (a .vtt file). Each recording or file is one session; a new
    session is placed after the previous one on the subtitle timeline, so a
    single file keeps its own times. Cues hold the text as it was transcribed:
    later edits in the box change the plain-text download, not the subtitles. */
@@ -767,12 +781,82 @@ function downloadVtt() {
   if (!cues.length) { showMsg('לטקסט הזה אין זמנים (למשל אם הוקלד ידנית), ולכן אי אפשר לשמור אותו ככתוביות. אפשר לשמור כטקסט רגיל.', 'info'); return; }
   saveFile(buildVtt(), 'vtt', 'text/vtt');
 }
-function clearText() {
-  if (!$('transcript').textContent.trim()) return;
-  if (!confirm('למחוק את כל הטקסט?')) return;
+/* ── "ניקוי" and the history of previous transcripts ──
+   "ניקוי" empties the box but never loses the text: it moves (with its
+   subtitle times) to a history kept only in this browser (localStorage
+   `stt_history`, newest first, at most HISTORY_MAX entries; if the browser's
+   storage is full the oldest entries are dropped). A "תמלולים קודמים" link
+   appears only when the history is not empty. Each entry can be brought back
+   ("להחזיר": the current text, if any, moves to the history in its place) or
+   deleted; "למחוק את כל ההיסטוריה" sits at the top of the list. Deleting asks
+   for a second tap on the same button instead of a browser pop-up. */
+const HISTORY_MAX = 50;
+let sttHistory = JSON.parse(localStorage.getItem('stt_history') || '[]');   // [{d, t, c}]
+
+function saveHistory() {
+  while (true) {
+    try { localStorage.setItem('stt_history', JSON.stringify(sttHistory)); break; }
+    catch (err) { if (!sttHistory.length) break; sttHistory.pop(); }   // storage full: drop the oldest
+  }
+  renderHistory();
+}
+// Move the current text (if any) into the sttHistory and empty the box.
+function shelveCurrent() {
+  const t = $('transcript').innerText.trim();
+  if (!t) return false;
+  sttHistory.unshift({ d:Date.now(), t, c:cues });
+  sttHistory.length = Math.min(sttHistory.length, HISTORY_MAX);
   finalText = ''; renderTranscript('');
   cues = []; localStorage.removeItem('stt_cues');
+  saveHistory();
+  return true;
 }
+function clearText() {
+  if (shelveCurrent()) showMsg('הטקסט נוקה ונשמר ב"תמלולים קודמים" למטה.', 'ok', 4000);
+}
+// The arrow points left when the list is closed and down when it is open.
+function setHistoryOpen(open) { $('historyBox').hidden = !open; $('historyArrow').textContent = open ? '▾' : '◂'; }
+function toggleHistory() { setHistoryOpen($('historyBox').hidden); }
+function renderHistory() {
+  $('historyLine').hidden = !sttHistory.length;
+  if (!sttHistory.length) setHistoryOpen(false);
+  $('historyCount').textContent = sttHistory.length;
+  const list = $('historyList');
+  list.textContent = '';
+  sttHistory.forEach((h, i) => {
+    const item = document.createElement('div');
+    item.className = 'hist-item';
+    const d = new Date(h.d);
+    item.innerHTML = `<div class="when"></div><div class="preview"></div>
+      <button class="link">להחזיר</button> · <button class="link danger">למחוק</button>`;
+    item.querySelector('.when').textContent = d.toLocaleDateString('he-IL') + ' · ' + d.toLocaleTimeString('he-IL', { hour:'2-digit', minute:'2-digit' });
+    item.querySelector('.preview').textContent = h.t.replace(/\s+/g, ' ');
+    const [back, del] = item.querySelectorAll('button');
+    back.onclick = () => restoreHistory(i);
+    del.onclick = () => confirmTap(del, 'ללחוץ שוב כדי למחוק', () => { sttHistory.splice(i, 1); saveHistory(); });
+    list.appendChild(item);
+  });
+}
+function restoreHistory(i) {
+  const entry = sttHistory.splice(i, 1)[0];
+  shelveCurrent();                       // the text on screen is kept, not lost
+  finalText = entry.t; renderTranscript('');
+  cues = entry.c || []; localStorage.setItem('stt_cues', JSON.stringify(cues));
+  saveHistory();
+  setHistoryOpen(false);
+  showMsg('הטקסט הוחזר למסך.', 'ok', 3000);
+}
+function clearHistory() {
+  confirmTap($('historyClearAll'), 'ללחוץ שוב כדי למחוק את כל ההיסטוריה', () => { sttHistory = []; saveHistory(); });
+}
+// First tap changes the button text; a second tap within 4 s runs the action.
+function confirmTap(btn, askText, action) {
+  if (btn.dataset.armed) { delete btn.dataset.armed; action(); return; }
+  const old = btn.textContent;
+  btn.dataset.armed = '1'; btn.textContent = askText;
+  setTimeout(() => { if (btn.isConnected && btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = old; } }, 4000);
+}
+renderHistory();
 function sendToTTS() {
   const t = $('transcript').innerText.trim();
   if (!t) { showMsg('אין עדיין טקסט להקריא.', 'info', 3000); return; }

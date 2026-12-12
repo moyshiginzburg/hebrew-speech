@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-12 (history of previous transcripts)
+
+### Added
+- The "מחיקה" button is now "ניקוי" (🧹) and no longer asks for confirmation:
+  the text is not deleted but moved, with its subtitle times, to "תמלולים
+  קודמים", a history kept only in this browser (localStorage `stt_history`,
+  newest first, at most 50; the oldest are dropped if the browser's storage
+  is full). The link appears only when the history is not empty and shows how
+  many entries it holds.
+- Each entry shows date, time and the start of the text, with "להחזיר" (the
+  text on screen, if any, moves to the history in its place, so nothing is
+  lost) and "למחוק". "למחוק את כל ההיסטוריה" is at the top of the list so it
+  is reachable even when the list is long. Deleting needs a second tap on the
+  same button within 4 s (no browser pop-up).
+- The "תמלולים קודמים" link has an arrow: ◂ when the list is closed, ▾ when
+  open; the whole line opens and closes it.
+- The save box's buttons are plain words now: "טקסט רגיל" and "כתוביות עם
+  זמנים" (no icons, no "VTT"; the file is still a .vtt).
+- Offline transcription file rebuilt.
+
 ## 2026-12-12 (subtitles with times, speakers in ElevenLabs files)
 
 ### Added

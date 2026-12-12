@@ -17,6 +17,7 @@ The application runs directly without installation and is completely secure - yo
 - **Text-to-Speech:** A second, equal tab reads text aloud. The default is 🏠 **On my computer** (free, no key, the text never leaves the device): a female voice (Piper "noa") or a male voice (tiny-voca-he), downloaded once (~100MB for the female voice, ~42MB for the male one) and cached. Cloud options: ElevenLabs (Eleven v4, paid, the voices of the user's own account) or Gemini (Gemini 3.8 Flash TTS, has a free tier). Voice choice, speed choice (on-device and Gemini) and an option to save the audio.
 - **Offline versions (no internet at all):** A link at the bottom of each tab ("יש לכם מחשב בלי אינטרנט?") downloads one self-contained HTML file with the on-device models built in: transcription (~80MB) or reading aloud with both voices (~150MB). Copy it to a computer with no internet and double-click it (Chrome or Edge); it works with no network access.
 - **Quick Copy and Download:** One click to copy the text. "שמירה" asks how to save: plain text (exactly what is on screen) or subtitles with times (a `.vtt` file, one line per sentence with the time it was said; works in YouTube, VLC and any text editor). The times are recorded by every engine but never shown on screen; edits made on screen go into the plain text, while the subtitles keep the original transcription.
+- **Previous transcripts:** The text stays in the browser after closing the site. "ניקוי" empties the box without losing anything: the text moves to "תמלולים קודמים" (shown only when there is something there), a history kept only in this browser, up to the last 50. Each entry can be brought back (the text on screen then moves to the history in its place) or deleted, and "למחוק את כל ההיסטוריה" at the top deletes everything; deleting asks for a second tap.
 - **Who said what (ElevenLabs files):** ElevenLabs files are always sent with speaker detection. When two or more speakers are found, the text is shown as one paragraph per turn ("דובר 1: ...", "דובר 2: ..."; rename them by editing the text), and the subtitles mark each line's speaker. With one speaker the text looks as before.
 
 ## 🚀 How to Get Started?
@@ -24,7 +25,7 @@ The application runs directly without installation and is completely secure - yo
 1. Go to the [**App Hosted on GitHub Pages**](https://moyshiginzburg.github.io/hebrew-speech/).
 2. On the first visit, choose **"חינם, במחשב שלי"** (free, on-device, no key) or **"בענן"** (pick ElevenLabs or Groq, follow the short steps to get a key and paste it; the key is checked and stored only in your browser).
 3. Press the big microphone and speak, or press **"יש לי הקלטה — לתמלל קובץ"** to transcribe a file.
-4. Use the buttons under the text to copy, save, read aloud or clear it. To change the engine later, press **"החלפה"** at the bottom.
+4. Use the buttons under the text to copy, save, read aloud or clear it (cleared texts go to "תמלולים קודמים"). To change the engine later, press **"החלפה"** at the bottom.
 
 ## 🛠️ Technologies and Structure
 The application is lightweight, with no heavy third-party dependencies, built entirely using:
