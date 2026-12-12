@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-12 (readable file names)
+
+### Changed
+- Saved files are named "kind - first three words - date time", e.g.
+  `תמלול - שלום ותודה שהסכמת - 12-12-2026 14-30.txt` / `.vtt` and
+  `הקראה - שלום מה שלומך - 12-12-2026 14-30.mp3` / `.wav` (was
+  `תמלול-12-12-2026.txt` and `הקראה-<timestamp>.mp3`). Speaker labels
+  ("דובר 1:") and all marks that are not letters or digits are dropped; with
+  no words the name is "kind - date time". The reading-aloud name uses the
+  text that was actually read, even if the box was edited afterwards.
+- Both offline files rebuilt.
+
 ## 2026-12-12 (history of previous transcripts)
 
 ### Added
