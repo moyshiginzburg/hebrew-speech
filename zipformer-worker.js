@@ -32,7 +32,9 @@
  * MESSAGES
  *   in : {type:'init'} | {type:'audio', samples:Float32Array, rate:number}
  *        | {type:'finish'}
- *   out: {type:'progress', pct, label} | {type:'ready'}
+ *   out: {type:'progress', pct, download} | {type:'ready'}
+ *        (download is true only when some file is not saved yet, so the
+ *        page says "downloading" only the first time, else "preparing")
  *        | {type:'text', finals:Segment[], partial:string, seconds:number}
  *        | {type:'finished', finals:Segment[]} | {type:'error', message}
  *   Segment = {text:string, start:number, end:number}  (seconds)
@@ -101,6 +103,15 @@ async function fetchCached(path, onBytes) {
   return buf.buffer;
 }
 
+// True when every given URL is already saved in Cache Storage (no download needed).
+async function allCached(urls) {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    for (const url of urls) if (!(await cache.match(url))) return false;
+    return true;
+  } catch { return false; }
+}
+
 async function init() {
   if (sessions) { post({ type: 'ready' }); return; }
   ort = await import(ORT_URL);
@@ -108,11 +119,13 @@ async function init() {
   ort.env.wasm.numThreads = 1; // GitHub Pages is not cross-origin isolated
 
   const TOTAL = 72.4e6; // approximate size of all files, for the progress bar
+  const paths = ['onnx/config.json', 'onnx/tokens.txt', ...Object.values(MODEL_FILES)];
+  const download = !(await allCached(paths.map((p) => BASE + p)));
   let loaded = 0;
   const onBytes = (n) => {
     loaded += n;
     const pct = Math.min(99, (loaded / TOTAL) * 100);
-    post({ type: 'progress', pct, label: `טוען מודל עברית מקומי: ${Math.round(pct)}%` });
+    post({ type: 'progress', pct, download });
   };
 
   const text = async (p) => new TextDecoder().decode(await fetchCached(p, onBytes));

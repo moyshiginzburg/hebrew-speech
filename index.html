@@ -292,7 +292,7 @@
       <a class="link" href="https://github.com/moyshiginzburg/hebrew-speech/releases/download/offline/text-to-speech-offline.html"
          onclick="showMsg('ההורדה התחילה (בערך 150MB). העבירו את הקובץ למחשב שבלי אינטרנט (למשל בדיסק און קי), ושם לחצו עליו פעמיים. הכי טוב לפתוח אותו בכרום או באדג׳.', 'info')">הורידו גרסה שעובדת בלי אינטרנט</a>
     </div>
-    <div class="credit">ההקראה במחשב: קול אישה <a href="https://huggingface.co/thewh1teagle/piper-he-noa" target="_blank" rel="noopener">Piper noa</a> · קול גבר <a href="https://github.com/buzagloidan/tiny-voca-he" target="_blank" rel="noopener">tiny-voca-he</a> (<a href="https://www.ivrit.ai" target="_blank" rel="noopener">ivrit.ai</a>) · הגייה <a href="https://huggingface.co/renikud/renikud" target="_blank" rel="noopener">renikud</a></div>
+    <div class="credit">ההקראה במכשיר: קול אישה <a href="https://huggingface.co/thewh1teagle/piper-he-noa" target="_blank" rel="noopener">Piper noa</a> · קול גבר <a href="https://github.com/buzagloidan/tiny-voca-he" target="_blank" rel="noopener">tiny-voca-he</a> (<a href="https://www.ivrit.ai" target="_blank" rel="noopener">ivrit.ai</a>) · הגייה <a href="https://huggingface.co/renikud/renikud" target="_blank" rel="noopener">renikud</a></div>
   </section>
 
   <div class="credit" dir="ltr"><a href="mailto:moyshiginzburg@gmail.com">Built by Moyshi</a></div>
@@ -305,8 +305,8 @@
       <h2>איך לתמלל?</h2>
       <p class="sub">בוחרים פעם אחת. אפשר לשנות אחר כך בכל רגע.</p>
       <button class="choice" onclick="chooseStt('zipformer')">
-        <b>🏠 חינם, במחשב שלי <span class="tag">מומלץ</span></b>
-        <span>בלי הרשמה ובלי מפתח. ההקלטה לא יוצאת מהמחשב.</span>
+        <b>🏠 חינם, במכשיר שלי <span class="tag">מומלץ</span></b>
+        <span>בלי הרשמה ובלי מפתח. ההקלטה לא יוצאת מהמכשיר. בפעם הראשונה מוריד את מנוע התמלול (כ-70MB).</span>
       </button>
       <button class="choice" onclick="showSttStep(2)">
         <b>☁️ בענן — דרך חברה חיצונית</b>
@@ -342,8 +342,8 @@
       <h2>איך להקריא?</h2>
       <p class="sub">בוחרים פעם אחת. אפשר לשנות אחר כך בכל רגע.</p>
       <button id="ttsLocalChoice" class="choice" onclick="chooseTts('local')">
-        <b>🏠 חינם, במחשב שלי <span class="tag">מומלץ</span></b>
-        <span>בלי הרשמה ובלי מפתח. הטקסט לא יוצא מהמחשב. בפעם הראשונה מוריד את הקול (כ-100MB).</span>
+        <b>🏠 חינם, במכשיר שלי <span class="tag">מומלץ</span></b>
+        <span>בלי הרשמה ובלי מפתח. הטקסט לא יוצא מהמכשיר. בפעם הראשונה מוריד את מנוע ההקראה (כ-100MB).</span>
       </button>
       <button id="ttsCloudChoice" class="choice" onclick="showTtsStep(2)">
         <b>☁️ בענן — דרך חברה חיצונית</b>
@@ -414,17 +414,17 @@ const checkGemini = async (key) => readJson(await fetch(`https://generativelangu
 // Speech-to-text engines, in the order they are offered.
 // `live` = microphone dictation, `file` = upload.
 const STT = {
-  zipformer: { name:'המחשב שלי (חינם)', live:true, file:true },
+  zipformer: { name:'המכשיר שלי (חינם)', live:true, file:true },
   elevenlabs:{ name:'ElevenLabs', account:'elevenlabs', check:checkElevenLabsStt, live:true, file:true,
-               desc:'מדויק יותר מהמחשב שלי. בתשלום.' },
+               desc:'מדויק יותר מהמכשיר שלי. בתשלום.' },
   groq:      { name:'Groq', account:'groq', check:checkGroq, live:false, file:true,
-               desc:'מהיר יותר מהמחשב שלי. חינם. קבצים בלבד.' }
+               desc:'מהיר יותר מהמכשיר שלי. חינם. קבצים בלבד.' }
 };
 
 // Text-to-speech engines, in the order they are offered.
 const TTS = {
   local: {
-    name:'המחשב שלי (חינם)', speed:true,   // offered on its own in the setup dialog's first step
+    name:'המכשיר שלי (חינם)', speed:true,   // offered on its own in the setup dialog's first step
     voices:[ { id:'noa', label:'קול אישה' }, { id:'tiny', label:'קול גבר' } ]
   },
   elevenlabs: {
@@ -573,7 +573,7 @@ function deleteKey(account) {
   closeOverlay('sttSetup'); closeOverlay('ttsSetup');
   console.log(`[${account}] saved key deleted`);
   showMsg(`המפתח של ${ACCOUNTS[account].name} נמחק מהדפדפן הזה.` +
-    (moved ? ' מעכשיו העבודה נעשית ב"המחשב שלי (חינם)".' : ''), 'ok', 7000);
+    (moved ? ' מעכשיו העבודה נעשית ב"המכשיר שלי (חינם)".' : ''), 'ok', 7000);
 }
 
 // Re-check a saved key with the provider (it may have been revoked or run out),
@@ -1056,14 +1056,22 @@ function toPcm16Base64(f32, rate) {
    The worker answers with final segments and a running partial text. */
 let zfWorker = null, zfReady = null, zfMic = null, zfFile = null;
 
+// Ask the browser to keep this site's saved data (the downloaded engines, keys
+// and history) instead of erasing it when the device runs low on space.
+// Chrome, Edge and Safari decide silently; Firefox asks the user once.
+function keepSavedFiles() {
+  const st = navigator.storage;
+  if (st && st.persist && st.persisted) st.persisted().then((yes) => yes || st.persist()).catch(() => {});
+}
+
 function getZipformer() {
   if (zfReady) return zfReady;
   zfWorker = new Worker('zipformer-worker.js', { type:'module' });
   zfReady = new Promise((resolve, reject) => {
     zfWorker.onmessage = (e) => {
       const m = e.data;
-      if (m.type === 'ready') resolve();
-      else if (m.type === 'progress') setProgress(m.pct, `מוריד את מנוע התמלול (רק בפעם הראשונה): ${Math.round(m.pct)}%`);
+      if (m.type === 'ready') { keepSavedFiles(); resolve(); }
+      else if (m.type === 'progress') setProgress(m.pct, (m.download ? 'מוריד את מנוע התמלול (רק בפעם הראשונה): ' : 'מכין את מנוע התמלול: ') + Math.round(m.pct) + '%');
       else if (m.type === 'error') { reject(zfReported(m.message)); zfError(m.message); }
       else zfOnText(m);
     };
@@ -1080,7 +1088,7 @@ function zfOnText(m) {
   m.finals.forEach((f) => { appendTranscript(f.text, true); addCues(wordsToCues(spanToWords(f.text, f.start, f.end))); });
   if (m.type === 'text') {
     if (m.partial) appendTranscript(m.partial, false);
-    if (zfFile) setProgress(Math.min(99, (m.seconds / zfFile.duration) * 100), 'מתמלל... (הכול קורה במחשב שלכם)');
+    if (zfFile) setProgress(Math.min(99, (m.seconds / zfFile.duration) * 100), 'מתמלל... (הכול קורה במכשיר שלכם)');
   } else if (m.type === 'finished' && zfFile) {
     zfFile.done();
   }
@@ -1090,7 +1098,7 @@ function zfError(message) {
   if (isRecording) stopRecording();
   if (zfFile) zfFile.done();
   hideProgress();
-  showMsg('התמלול במחשב נכשל. בדקו שיש חיבור לאינטרנט (בפעם הראשונה) ונסו שוב.', 'err');
+  showMsg('התמלול במכשיר נכשל. בדקו שיש חיבור לאינטרנט (בפעם הראשונה) ונסו שוב.', 'err');
 }
 
 async function startZipformerLive() {
@@ -1250,7 +1258,7 @@ async function groqPiece(wav) {
     const msg = (await resp.json().catch(() => ({}))).error?.message || '';
     const m = msg.match(/try again in (?:(\d+)m)?([\d.]+)s/);
     const waitSec = m ? (+(m[1] || 0)) * 60 + parseFloat(m[2]) : 10;
-    if (waitSec > 120) throw new Error('הגעתם למגבלה היומית החינמית של Groq. נסו שוב מחר, או תמללו ב"המחשב שלי (חינם)".');
+    if (waitSec > 120) throw new Error('הגעתם למגבלה היומית החינמית של Groq. נסו שוב מחר, או תמללו ב"המכשיר שלי (חינם)".');
     await new Promise(r => setTimeout(r, (waitSec + 1) * 1000));
   }
   throw new Error('Groq עמוס כרגע. נסו שוב בעוד כמה דקות.');
@@ -1393,10 +1401,9 @@ function playLocal(text, voice, run) {
       if (m.id !== run) return;                          // an answer to an earlier request
       if (run !== ttsRun) { if (m.type !== 'progress') resolve(); return; } // stopped meanwhile
       if (m.type === 'progress') {
-        $('ttsStopBtn').textContent = m.stage === 'download'
-          ? `⏳ מוריד את הקול (רק בפעם הראשונה): ${Math.round(m.pct)}%`
-          : `⏳ מכין את ההקראה... ${Math.round(m.pct)}%`;
-      } else if (m.type === 'done') { playBlob(new Blob([m.wav], { type:'audio/wav' }), 'wav'); resolve(); }
+        $('ttsStopBtn').textContent = m.stage === 'speak' ? `⏳ מכין את ההקראה... ${Math.round(m.pct)}%`
+          : (m.stage === 'download' ? '⏳ מוריד את מנוע ההקראה (רק בפעם הראשונה): ' : '⏳ מכין את מנוע ההקראה: ') + Math.round(m.pct) + '%';
+      } else if (m.type === 'done') { keepSavedFiles(); playBlob(new Blob([m.wav], { type:'audio/wav' }), 'wav'); resolve(); }
       else if (m.type === 'error') reject(Object.assign(new Error(m.message), { code:m.code }));
     };
     w.onerror = (e) => { e.preventDefault(); ttsWorker = null; w.terminate(); reject(new Error(e.message)); };
@@ -1404,8 +1411,8 @@ function playLocal(text, voice, run) {
   });
 }
 function localTtsError(err) {
-  if (err.code === 'empty') return 'לא מצאנו בטקסט מילים בעברית להקריא. ההקראה במחשב קוראת עברית בלבד.';
-  return 'ההקראה במחשב לא הצליחה. בדקו שיש חיבור לאינטרנט (בפעם הראשונה) ונסו שוב.';
+  if (err.code === 'empty') return 'לא מצאנו בטקסט מילים בעברית להקריא. ההקראה במכשיר קוראת עברית בלבד.';
+  return 'ההקראה במכשיר לא הצליחה. בדקו שיש חיבור לאינטרנט (בפעם הראשונה) ונסו שוב.';
 }
 
 // Gemini 3.8 Flash TTS. Speed is passed as a speaking style; the model

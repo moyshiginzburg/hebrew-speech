@@ -147,13 +147,14 @@ def build_speech_to_text():
     html = rep(html, "</style>",
                "  .tabs, .engine-line, .actions .btn:nth-child(3) { display:none !important; }\n"
                "  .actions { grid-template-columns:repeat(3,1fr) !important; }\n</style>")
-    html = rep(html, "התמלול במחשב נכשל. בדקו שיש חיבור לאינטרנט (בפעם הראשונה) ונסו שוב.",
-               "התמלול במחשב נכשל. נסו לסגור ולפתוח מחדש את הקובץ.")
-    html = rep(html, "`מוריד את מנוע התמלול (רק בפעם הראשונה): ${Math.round(m.pct)}%`", "'טוען את מנוע התמלול...'")
+    html = rep(html, "התמלול במכשיר נכשל. בדקו שיש חיבור לאינטרנט (בפעם הראשונה) ונסו שוב.",
+               "התמלול במכשיר נכשל. נסו לסגור ולפתוח מחדש את הקובץ.")
+    html = rep(html, "(m.download ? 'מוריד את מנוע התמלול (רק בפעם הראשונה): ' : 'מכין את מנוע התמלול: ') + Math.round(m.pct) + '%'",
+               "'מכין את מנוע התמלול...'")
     html = rep(html, "  zfWorker = new Worker('zipformer-worker.js', { type:'module' });\n",
                "  zfWorker = new Worker(offlineWorkerUrl());\n")
     html = rep(html, "    zfWorker.postMessage({ type:'init' });\n",
-               "    setProgress(5, 'טוען את מנוע התמלול...');\n"
+               "    setProgress(5, 'מכין את מנוע התמלול...');\n"
                "    offlinePayload().then((offline) => zfWorker.postMessage({ type:'init', offline }, [offline.wasm]))\n"
                "      .catch((err) => { reject(zfReported(err.message)); zfError(err.message); });\n")
     html = rep(html, "let zfWorker = null, zfReady = null, zfMic = null, zfFile = null;\n",
@@ -192,9 +193,10 @@ def build_text_to_speech():
                "let ttsEngine = 'local';")
     html = rep(html, "</style>",
                "  .tabs, .engine-line, #view-tts .text-title .link { display:none !important; }\n</style>")
-    html = rep(html, "ההקראה במחשב לא הצליחה. בדקו שיש חיבור לאינטרנט (בפעם הראשונה) ונסו שוב.",
-               "ההקראה במחשב לא הצליחה. נסו לסגור ולפתוח מחדש את הקובץ.")
-    html = rep(html, "`⏳ מוריד את הקול (רק בפעם הראשונה): ${Math.round(m.pct)}%`", "'⏳ טוען את הקול...'")
+    html = rep(html, "ההקראה במכשיר לא הצליחה. בדקו שיש חיבור לאינטרנט (בפעם הראשונה) ונסו שוב.",
+               "ההקראה במכשיר לא הצליחה. נסו לסגור ולפתוח מחדש את הקובץ.")
+    html = rep(html, "(m.stage === 'download' ? '⏳ מוריד את מנוע ההקראה (רק בפעם הראשונה): ' : '⏳ מכין את מנוע ההקראה: ') + Math.round(m.pct) + '%'",
+               "'⏳ מכין את מנוע ההקראה...'")
     html = rep(html, "  if (!ttsWorker) ttsWorker = new Worker('tts-worker.js', { type:'module' });\n",
                "  if (!ttsWorker) {\n"
                "    const w = ttsWorker = new Worker(offlineWorkerUrl());\n"

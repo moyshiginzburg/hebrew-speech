@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-13 (honest loading message, one word for the engines)
+
+### Fixed
+- Every visit showed "מוריד את מנוע התמלול (רק בפעם הראשונה)" / "מוריד את הקול
+  (רק בפעם הראשונה)", even when the files were already saved and nothing was
+  downloaded (loading the saved files into memory also reports progress). The
+  workers now check Cache Storage first: "מוריד ... (רק בפעם הראשונה)" appears
+  only on a real download, otherwise "מכין את מנוע התמלול: N%" /
+  "מכין את מנוע ההקראה: N%".
+
+### Added
+- After an on-device engine works, the page calls `navigator.storage.persist()`
+  so the browser keeps the saved engines, keys and history when the device is
+  low on space (silent in Chrome, Edge and Safari; Firefox asks once). On
+  iPhone this is not documented to lift Safari's 7-day rule for sites not
+  opened in a week.
+
+### Changed
+- One word for the downloaded part in both tabs: "מנוע התמלול" / "מנוע ההקראה"
+  (was "מנוע התמלול" vs. "הקול"). The first-visit choice for transcription now
+  also says how much is downloaded the first time (about 70MB).
+- "מחשב" became "מכשיר" wherever it meant the user's own device ("חינם, במכשיר
+  שלי", "המכשיר שלי (חינם)", error messages), since most visits are from phones.
+  The offline-file lines still say "מחשב", because they are about a computer.
+- Both offline files rebuilt.
+
 ## 2026-12-12 (readable file names)
 
 ### Changed

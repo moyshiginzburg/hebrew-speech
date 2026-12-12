@@ -3,7 +3,7 @@
  *
  * PURPOSE
  *   Lets the app read Hebrew text aloud completely inside the browser, with no
- *   API key and no text leaving the device ("המחשב שלי (חינם)"). Two voices:
+ *   API key and no text leaving the device ("המכשיר שלי (חינם)"). Two voices:
  *     - "noa" (female, the default): Piper VITS voice by thewh1teagle
  *       (thewh1teagle/piper-he-noa, CC-BY-4.0), ~77MB, 22.05 kHz.
  *     - "tiny" (male): tiny-voca-he he-v3 by Idan Buzaglo, trained on ivrit.ai
@@ -27,7 +27,9 @@
  *
  * MESSAGES
  *   in : {type:'speak', id, text, voice:'noa'|'tiny', speed:number}
- *   out: {type:'progress', id, stage:'download'|'speak', pct}
+ *   out: {type:'progress', id, stage:'download'|'load'|'speak', pct}
+ *        ('download' only when a needed file is not saved yet; 'load' when
+ *        the files are saved and only opened into memory)
  *        | {type:'done', id, wav:ArrayBuffer} | {type:'error', id, message, code}
  *   Every answer carries the id of its request, so the page can drop the
  *   answers of a reading the user already stopped.
@@ -89,6 +91,15 @@ async function fetchCached(key, onBytes) {
   return buf.buffer;
 }
 
+// True when every given file is already saved in Cache Storage (no download needed).
+async function allCached(keys) {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    for (const key of keys) if (!(await cache.match(FILES[key].url))) return false;
+    return true;
+  } catch { return false; }
+}
+
 // Load the runtime, the G2P and one voice (whatever is still missing).
 async function ensureLoaded(voice) {
   const needed = [];
@@ -102,10 +113,11 @@ async function ensureLoaded(voice) {
     ort.env.wasm.numThreads = 1; // GitHub Pages is not cross-origin isolated
   }
   const total = needed.reduce((s, k) => s + FILES[k].size, 0);
+  const stage = (await allCached(needed)) ? 'load' : 'download';
   let loaded = 0;
   const onBytes = (n) => {
     loaded += n;
-    post({ type: 'progress', stage: 'download', pct: Math.min(99, (loaded / total) * 100) });
+    post({ type: 'progress', stage, pct: Math.min(99, (loaded / total) * 100) });
   };
   const opts = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
   const open = async (key) => ort.InferenceSession.create(new Uint8Array(await fetchCached(key, onBytes)), opts);
