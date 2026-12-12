@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026-12-12 (subtitles with times, speakers in ElevenLabs files)
+
+### Added
+- "שמירה" now opens a small "איך לשמור?" box: "טקסט רגיל" (exactly the text on
+  screen, as before) or "כתוביות עם זמנים (VTT)". Times are never shown on
+  screen.
+- Every engine records when each piece of text was said: ElevenLabs files
+  (word times), ElevenLabs live (`include_timestamps`, the timed copy of each
+  committed phrase), Groq (`verbose_json` segments, shifted by each ~30 s
+  piece's offset) and the on-device engine (the worker now sends each final
+  segment with the times of its first and last token). Cues are cut at the end
+  of a sentence, at a comma once long (60 chars / 6 s), at a speaker change, or
+  at 90 chars; cues of punctuation only are glued to the previous one. Times
+  are saved with the text (localStorage `stt_cues`) and cleared by "מחיקה".
+  Each recording/file is a session placed after the previous one on the
+  subtitle timeline. Edits on screen do not change the subtitles.
+- ElevenLabs files are always sent with `diarize=true`. With two or more
+  speakers the text is shown as one paragraph per turn ("דובר 1: ...") and the
+  VTT uses `<v דובר 1>` voice tags; with one speaker nothing changes on screen.
+- Decided against automatic paragraphs other than at a speaker change: a
+  measurement of pauses in 10 Hebrew recordings showed no reliable rule
+  (pauses over 2 s: 0-0.5 per minute; over 1 s: 0-4 per minute, varying by
+  speaker), and code cannot tell where the topic changes.
+- Groq replies are cleaned of invisible right-to-left direction marks
+  (U+202A-202E, U+2066-2069) that Whisper adds to Hebrew; they ended up in
+  copied text and subtitles.
+- Offline transcription file rebuilt (worker and save box changed).
+- Decided against on-device speaker detection. Tested pyannote 3.1,
+  community-1 (rebuilt from open parts) and sherpa-onnx models on 5 synthetic
+  Hebrew conversations with exact labels, plus browser timing on an old
+  laptop (i5-3210M, onnxruntime-web 1 thread). Full community-1 adds ~15 min
+  per 5 min of audio; a faster variant (~6 min) merged two similar male
+  voices into one. ElevenLabs made almost no mistakes on the same tests.
+  Note: ivrit-ai/pyannote-segmentation-3.0 has the same weights as the
+  original pyannote segmentation-3.0 (not Hebrew-tuned).
+
 ## 2026-12-11 (saved keys: one tap to switch provider)
 
 ### Changed

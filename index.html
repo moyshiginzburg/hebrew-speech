@@ -28,6 +28,13 @@
       localStorage. Live dictation streams microphone audio to the chosen
       engine; files are sent whole. The text is editable and is also saved in
       localStorage so a refresh never loses it.
+    - Every engine also reports when each piece of text was said. These times
+      are kept apart from the text (never shown) and are used only by the
+      "שמירה" box's second choice, subtitles with times (a .vtt file); the
+      first choice saves exactly the text on screen. ElevenLabs files are
+      always sent with speaker detection: when two or more speakers are found
+      the text is shown as one paragraph per turn ("דובר 1: ...") and the
+      subtitles carry the speaker too.
     - Text to speech: the default is "on my computer" (tts-worker.js, a female
       Piper voice or a male tiny-voca voice, no key, the text never leaves the
       device); the cloud options send the text to ElevenLabs (paid) or Gemini
@@ -125,6 +132,11 @@
   #ttsText:focus { border-color:var(--tts); }
   #transcript:empty::before { content:attr(data-placeholder); color:var(--ink-3); }
   #transcript .partial { color:var(--ink-3); }
+  .savebox { background:var(--card); border:2px solid var(--brand); border-radius:var(--radius); padding:14px; margin-top:10px; box-shadow:var(--shadow); }
+  .savebox[hidden] { display:none; }
+  .savebox h4 { margin:0 0 4px; font-size:18px; }
+  .savebox .btn { width:100%; text-align:right; margin-top:8px; flex-direction:column; align-items:flex-start; gap:2px; }
+  .savebox .btn b { font-size:18px; }
   .actions { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px; }
   .actions .btn { flex-direction:column; gap:2px; font-size:15px; padding:10px 4px; min-height:72px; }
   .actions .btn .ic { font-size:24px; }
@@ -217,9 +229,14 @@
     <div id="transcript" contenteditable="true" dir="rtl" data-placeholder="כאן יופיע מה שאמרתם. אפשר גם לתקן כאן בעצמכם."></div>
     <div class="actions">
       <button class="btn" onclick="copyText()"><span class="ic">📋</span><span id="copyLbl">העתקה</span></button>
-      <button class="btn" onclick="downloadText()"><span class="ic">💾</span>שמירה</button>
+      <button class="btn" onclick="toggleSaveBox()"><span class="ic">💾</span>שמירה</button>
       <button class="btn" onclick="sendToTTS()"><span class="ic">🔊</span>הקראה</button>
       <button class="btn btn-danger" onclick="clearText()"><span class="ic">🗑️</span>מחיקה</button>
+    </div>
+    <div id="saveBox" class="savebox" hidden>
+      <h4>איך לשמור?</h4>
+      <button class="btn" onclick="downloadText()"><b>📄 טקסט רגיל</b></button>
+      <button class="btn" onclick="downloadVtt()"><b>🎬 כתוביות עם זמנים (VTT)</b></button>
     </div>
 
     <div class="engine-line">תמלול באמצעות: <b id="engineName"></b> · <button class="link" onclick="openSttSetup()">החלפה</button></div>
@@ -621,10 +638,12 @@ function setStatus(text, rec = false) {
    TRANSCRIPT BOX
 ============================================================ */
 // Final text is kept in `finalText`; the not-yet-final part is shown grey.
-function appendTranscript(text, isFinal) {
+// `newBlock` starts the text on a new paragraph (used for "דובר 1: ..." text).
+function appendTranscript(text, isFinal, newBlock) {
   text = (text || '').trim();
   if (isFinal) {
-    if (text) finalText += (finalText && !/\s$/.test(finalText) ? ' ' : '') + text;
+    const sep = !finalText ? '' : newBlock ? (finalText.endsWith('\n') ? '\n' : '\n\n') : /\s$/.test(finalText) ? '' : ' ';
+    if (text) finalText += sep + text;
     renderTranscript('');
   } else {
     renderTranscript(text);
@@ -648,6 +667,72 @@ $('transcript').addEventListener('input', () => {
   localStorage.setItem('stt_text', finalText);
   updateWordCount();
 });
+/* ── Timed subtitles (VTT download) ──
+   Every engine also reports WHEN each piece of text was said. Those times are
+   kept apart from the text, in `cues` ({s, e, t, spk}: start/end seconds, text,
+   speaker number when known), and are never shown on screen; they are used only
+   by "כתוביות עם זמנים (VTT)". Each recording or file is one session; a new
+   session is placed after the previous one on the subtitle timeline, so a
+   single file keeps its own times. Cues hold the text as it was transcribed:
+   later edits in the box change the plain-text download, not the subtitles. */
+const CUE_SOFT_CHARS = 60, CUE_SOFT_SEC = 6, CUE_HARD_CHARS = 90;
+let cues = JSON.parse(localStorage.getItem('stt_cues') || '[]');
+let cueBase = 0;
+function startCueSession() {
+  cueBase = cues.length ? Math.ceil(cues[cues.length - 1].e) + 1 : 0;
+}
+function addCues(list) {
+  for (const c of list) {
+    const last = cues[cues.length - 1];
+    // A cue of punctuation only (the on-device model sometimes ends a segment
+    // with a lone ".") is glued to the previous cue instead of shown alone.
+    if (!/[\p{L}\p{N}]/u.test(c.t)) { if (last) { last.t += c.t; } continue; }
+    const s = Math.max(c.s + cueBase, last ? last.e : 0);   // never overlap the previous cue
+    cues.push({ s, e:Math.max(s, c.e + cueBase), t:c.t, ...(c.spk ? { spk:c.spk } : {}) });
+  }
+  localStorage.setItem('stt_cues', JSON.stringify(cues));
+}
+// Timed words -> subtitle cues: a cue ends at the end of a sentence, at a comma
+// once it is getting long, when the speaker changes, or when it is far too long.
+function wordsToCues(words) {
+  const out = [];
+  let cur = null;
+  const flush = () => { if (cur && cur.t) out.push(cur); cur = null; };
+  for (const x of words) {
+    if (cur && x.spk !== cur.spk) flush();
+    if (!cur) cur = { s:x.s, e:x.e, t:'', spk:x.spk };
+    cur.t += (cur.t ? ' ' : '') + x.w;
+    cur.e = x.e;
+    const long = cur.t.length >= CUE_SOFT_CHARS || cur.e - cur.s >= CUE_SOFT_SEC;
+    if (/[.?!…]["'״”]?$/.test(x.w) || (long && /[,;:]$/.test(x.w)) || cur.t.length >= CUE_HARD_CHARS) flush();
+  }
+  flush();
+  return out;
+}
+// A text span known only by its start/end (a Whisper segment, an on-device
+// segment) -> words with times spread by length, so it can be cut into cues.
+function spanToWords(text, s, e, spk) {
+  const ws = (text || '').trim().split(/\s+/).filter(Boolean);
+  const total = ws.reduce((a, w) => a + w.length + 1, 0);
+  let pos = 0;
+  return ws.map((w) => {
+    const a = s + (e - s) * pos / total;
+    pos += w.length + 1;
+    return { w, s:a, e:s + (e - s) * pos / total, spk };
+  });
+}
+function vttTime(sec) {
+  const ms = Math.round(sec * 1000), h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60;
+  const ss = Math.floor(ms / 1000) % 60, r = ms % 1000;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}.${String(r).padStart(3, '0')}`;
+}
+function buildVtt() {
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const body = cues.map((c) => `${vttTime(c.s)} --> ${vttTime(Math.max(c.e, c.s + 0.3))}\n${c.spk ? `<v ${SPEAKER} ${c.spk}>` : ''}${esc(c.t)}`);
+  return 'WEBVTT\n\n' + body.join('\n\n') + '\n';
+}
+const SPEAKER = 'דובר';
+
 function updateWordCount() {
   const t = $('transcript').textContent.trim();
   $('wordCount').textContent = t ? t.split(/\s+/).length : 0;
@@ -661,18 +746,32 @@ function copyText() {
     setTimeout(() => $('copyLbl').textContent = 'העתקה', 2500);
   }).catch(() => showMsg('ההעתקה לא הצליחה. סמנו את הטקסט והעתיקו ידנית.', 'err'));
 }
+// "שמירה" opens a small "how to save?" box: plain text (exactly what is on
+// screen) or subtitles with times (VTT, from `cues`).
+function toggleSaveBox() {
+  if (!$('transcript').innerText.trim()) { showMsg('אין עדיין טקסט לשמור.', 'info', 3000); return; }
+  $('saveBox').hidden = !$('saveBox').hidden;
+}
+function saveFile(content, ext, type) {
+  const blob = new Blob([content], { type:`${type};charset=utf-8` });
+  const a = Object.assign(document.createElement('a'), { href:URL.createObjectURL(blob), download:`תמלול-${new Date().toLocaleDateString('he-IL').replace(/\./g,'-')}.${ext}` });
+  a.click(); URL.revokeObjectURL(a.href);
+  $('saveBox').hidden = true;
+  showMsg('הקובץ נשמר בתיקיית ההורדות.', 'ok', 4000);
+}
 function downloadText() {
   const t = $('transcript').innerText.trim();
-  if (!t) { showMsg('אין עדיין טקסט לשמור.', 'info', 3000); return; }
-  const blob = new Blob([t], { type:'text/plain;charset=utf-8' });
-  const a = Object.assign(document.createElement('a'), { href:URL.createObjectURL(blob), download:`תמלול-${new Date().toLocaleDateString('he-IL').replace(/\./g,'-')}.txt` });
-  a.click(); URL.revokeObjectURL(a.href);
-  showMsg('הקובץ נשמר בתיקיית ההורדות.', 'ok', 4000);
+  if (t) saveFile(t, 'txt', 'text/plain');
+}
+function downloadVtt() {
+  if (!cues.length) { showMsg('לטקסט הזה אין זמנים (למשל אם הוקלד ידנית), ולכן אי אפשר לשמור אותו ככתוביות. אפשר לשמור כטקסט רגיל.', 'info'); return; }
+  saveFile(buildVtt(), 'vtt', 'text/vtt');
 }
 function clearText() {
   if (!$('transcript').textContent.trim()) return;
   if (!confirm('למחוק את כל הטקסט?')) return;
   finalText = ''; renderTranscript('');
+  cues = []; localStorage.removeItem('stt_cues');
 }
 function sendToTTS() {
   const t = $('transcript').innerText.trim();
@@ -690,6 +789,7 @@ function toggleRecording() {
 }
 function startRecording() {
   hideMsg();
+  startCueSession();
   if (sttEngine === 'elevenlabs') startElevenLabsLive();
   else startZipformerLive();
 }
@@ -757,7 +857,9 @@ function closeMic(mic) { mic.stream.getTracks().forEach(t => t.stop()); mic.ctx.
    the socket with that token. Microphone audio is converted to 16 kHz
    16-bit PCM and sent as base64 `input_audio_chunk` messages. With the VAD
    commit strategy the server finalizes each phrase on a pause:
-   `partial_transcript` = grey text in progress, `committed_transcript` = final. */
+   `partial_transcript` = grey text in progress, `committed_transcript` = final,
+   and (include_timestamps) `committed_transcript_with_timestamps` = the same
+   phrase with word times, used only for the VTT download. */
 let elLive = null;   // { ws, mic }
 
 async function startElevenLabsLive() {
@@ -774,7 +876,7 @@ async function startElevenLabsLive() {
     setStatus('מתחבר...');
     const { token } = await readJson(await fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe',
       { method:'POST', headers:{ 'xi-api-key':keyOf(STT.elevenlabs) } }));
-    const params = new URLSearchParams({ model_id:'scribe_v3_live', token, audio_format:'pcm_16000', language_code:'he', commit_strategy:'vad' });
+    const params = new URLSearchParams({ model_id:'scribe_v3_live', token, audio_format:'pcm_16000', language_code:'he', commit_strategy:'vad', include_timestamps:'true' });
     ws = new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?' + params);
     await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error('החיבור נכשל.')); });
     buffered.splice(0).forEach(m => ws.send(m));
@@ -783,6 +885,7 @@ async function startElevenLabsLive() {
       const d = JSON.parse(evt.data), t = d.message_type;
       if (t === 'partial_transcript') appendTranscript(d.text, false);
       else if (t === 'committed_transcript') appendTranscript(d.text, true);
+      else if (t === 'committed_transcript_with_timestamps') addLiveCues(d);
       else if (t !== 'session_started') {
         console.error('[elevenlabs live]', d);
         showMsg('ElevenLabs הפסיק לתמלל: ' + (d.error || d.message || t), 'err');
@@ -815,14 +918,24 @@ function stopElevenLabsLive() {
   closeMic(mic);
   if (ws.readyState !== 1) return;
   ws.send(JSON.stringify({ message_type:'input_audio_chunk', audio_base_64:'', commit:true, sample_rate:16000 }));
+  let gotText = false;
   const done = () => { clearTimeout(timer); ws.close(); };
   const timer = setTimeout(done, 3000);
   ws.onclose = null;
   ws.onmessage = (evt) => {
     const d = JSON.parse(evt.data);
     if (d.message_type === 'partial_transcript') appendTranscript(d.text, false);
-    if (d.message_type === 'committed_transcript') { appendTranscript(d.text, true); done(); }
+    // The last phrase comes twice (text, then its timed copy); close once the
+    // text has arrived, waiting briefly for the timed copy.
+    if (d.message_type === 'committed_transcript_with_timestamps') { addLiveCues(d); if (gotText) done(); }
+    if (d.message_type === 'committed_transcript') { appendTranscript(d.text, true); gotText = true; setTimeout(done, 700); }
   };
+}
+// The timed copy of a committed phrase (sent right after committed_transcript
+// because of include_timestamps): only its word times are used, for the VTT.
+function addLiveCues(d) {
+  addCues(wordsToCues((d.words || []).filter((w) => w.type === 'word' && w.start != null)
+    .map((w) => ({ w:w.text.trim(), s:w.start, e:w.end ?? w.start }))));
 }
 // Downsample float samples to 16 kHz (averaging each window) and encode as
 // base64 little-endian 16-bit PCM.
@@ -869,7 +982,7 @@ function getZipformer() {
 function zfReported(message) { return Object.assign(new Error(message), { reported:true }); }
 
 function zfOnText(m) {
-  m.finals.forEach(t => appendTranscript(t, true));
+  m.finals.forEach((f) => { appendTranscript(f.text, true); addCues(wordsToCues(spanToWords(f.text, f.start, f.end))); });
   if (m.type === 'text') {
     if (m.partial) appendTranscript(m.partial, false);
     if (zfFile) setProgress(Math.min(99, (m.seconds / zfFile.duration) * 100), 'מתמלל... (הכול קורה במחשב שלכם)');
@@ -923,6 +1036,7 @@ async function handleFile(file) {
   hideMsg();
   busy = true; $('micBtn').disabled = true; $('fileBtn').disabled = true;
   setStatus('⏳ עובד על הקובץ — זה יכול לקחת קצת זמן');
+  startCueSession();
   try {
     const run = { zipformer:transcribeZipformer, elevenlabs:transcribeElevenLabs, groq:transcribeGroq }[sttEngine];
     await run(file);
@@ -968,15 +1082,37 @@ async function readJson(resp) {
   return data;
 }
 
-// ElevenLabs Scribe v3: the whole file in one request (multipart upload).
+// ElevenLabs Scribe v3: the whole file in one request (multipart upload),
+// always with speaker detection and word times. If two or more speakers are
+// found, the text is shown as one paragraph per turn ("דובר 1: ..."); with one
+// speaker it looks exactly as before. Word times become the VTT cues.
 async function transcribeElevenLabs(file) {
   setProgress(30, 'שולח את הקובץ...');
   const fd = new FormData();
   fd.append('file', file); fd.append('model_id', 'scribe_v3'); fd.append('language_code', 'he');
+  fd.append('diarize', 'true'); fd.append('timestamps_granularity', 'word');
   const data = await readJson(await fetch('https://api.elevenlabs.io/v1/speech-to-text',
     { method:'POST', headers:{ 'xi-api-key':keyOf(STT.elevenlabs) }, body:fd }));
   if (!data.text) throw new Error('לא התקבל טקסט.');
-  appendTranscript(data.text, true);
+  const items = (data.words || []).filter((w) => w.type !== 'audio_event');
+  // speaker_0, speaker_3... -> 1, 2... in order of first appearance
+  const order = [];
+  for (const w of items) if (w.type === 'word' && w.speaker_id != null && !order.includes(w.speaker_id)) order.push(w.speaker_id);
+  const multi = order.length >= 2;
+  const spkOf = (w) => (multi ? order.indexOf(w.speaker_id) + 1 : undefined);
+  if (!multi) {
+    appendTranscript(data.text, true);
+  } else {
+    // One paragraph per speaker turn, keeping ElevenLabs' own spacing.
+    const turns = [];
+    for (const w of items) {
+      if (w.type === 'word' && (!turns.length || turns[turns.length - 1].spk !== spkOf(w))) turns.push({ spk:spkOf(w), t:'' });
+      if (turns.length) turns[turns.length - 1].t += w.text;
+    }
+    appendTranscript(turns.map((x) => `${SPEAKER} ${x.spk}: ${x.t.trim()}`).join('\n'), true, true);
+  }
+  addCues(wordsToCues(items.filter((w) => w.type === 'word' && w.start != null)
+    .map((w) => ({ w:w.text.trim(), s:w.start, e:w.end ?? w.start, spk:spkOf(w) }))));
 }
 // Groq Whisper large-v3 (OpenAI-compatible endpoint).
 // Whisper tends to silently skip whole sentences when it gets a long recording,
@@ -988,22 +1124,33 @@ async function transcribeGroq(file) {
   setProgress(0, 'קורא את הקובץ...');
   const audio = await readAudioAsFloat32(file);
   const pieces = splitAtPauses(audio, 16000);
-  const texts = [];
+  const texts = [], words = [];
+  let offset = 0;   // seconds from the start of the file to this piece
   for (let i = 0; i < pieces.length; i++) {
     setProgress((i / pieces.length) * 100, 'מתמלל...');
-    texts.push(await groqPiece(encodeWav16(pieces[i], 16000)));
+    const r = await groqPiece(encodeWav16(pieces[i], 16000));
+    texts.push(r.text || '');
+    for (const g of r.segments || []) words.push(...spanToWords(g.text, offset + g.start, offset + g.end));
+    offset += pieces[i].length / 16000;
   }
   const text = texts.join(' ').trim();
   if (!text) throw new Error('לא התקבל טקסט.');
   appendTranscript(text, true);
+  addCues(wordsToCues(words));
 }
 async function groqPiece(wav) {
   for (let attempt = 0; attempt < 8; attempt++) {
     const fd = new FormData();
-    fd.append('file', wav, 'piece.wav'); fd.append('model', 'whisper-large-v3'); fd.append('language', 'he'); fd.append('response_format', 'json');
+    fd.append('file', wav, 'piece.wav'); fd.append('model', 'whisper-large-v3'); fd.append('language', 'he'); fd.append('response_format', 'verbose_json');
     const resp = await fetch('https://api.groq.com/openai/v1/audio/transcriptions',
       { method:'POST', headers:{ 'Authorization':`Bearer ${keyOf(STT.groq)}` }, body:fd });
-    if (resp.status !== 429) return (await readJson(resp)).text || '';
+    if (resp.status !== 429) {
+      // { text, segments:[{start,end,text}] }. Whisper sprinkles invisible
+      // right-to-left direction marks (U+202A-202E, U+2066-2069) into Hebrew;
+      // they are removed so they do not end up in copied text or subtitles.
+      const r = await readJson(resp), clean = (t) => (t || '').replace(/[\u202A-\u202E\u2066-\u2069]/g, '');
+      return { text:clean(r.text), segments:(r.segments || []).map((g) => ({ ...g, text:clean(g.text) })) };
+    }
     // Rate limited: Groq's message says "try again in 7.5s" (or minutes for the daily limit).
     const msg = (await resp.json().catch(() => ({}))).error?.message || '';
     const m = msg.match(/try again in (?:(\d+)m)?([\d.]+)s/);

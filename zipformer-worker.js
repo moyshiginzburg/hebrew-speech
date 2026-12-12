@@ -22,8 +22,10 @@
  *      joiner scores "decoder state + this frame"; the best token is kept
  *      unless it is blank, and a kept token updates the decoder state.
  *   4. A pause of ~1.2 s after some text (or 20 s of continuous speech) closes
- *      the current segment and sends it to the page as final text; the open
- *      segment is sent as partial text after every chunk.
+ *      the current segment and sends it to the page as final text, with the
+ *      times of its first and last token (seconds since the recording or file
+ *      started; the page uses them for subtitles); the open segment is sent as
+ *      partial text after every chunk.
  *   5. finish: pads the tail with silence so the last words are decoded, sends
  *      the remaining text and resets for the next recording or file.
  *
@@ -31,8 +33,9 @@
  *   in : {type:'init'} | {type:'audio', samples:Float32Array, rate:number}
  *        | {type:'finish'}
  *   out: {type:'progress', pct, label} | {type:'ready'}
- *        | {type:'text', finals:string[], partial:string, seconds:number}
- *        | {type:'finished', finals:string[]} | {type:'error', message}
+ *        | {type:'text', finals:Segment[], partial:string, seconds:number}
+ *        | {type:'finished', finals:Segment[]} | {type:'error', message}
+ *   Segment = {text:string, start:number, end:number}  (seconds)
  */
 
 const ORT_URL = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort.wasm.min.mjs';
@@ -328,10 +331,20 @@ class Recognizer {
     this.tokens = [];       // tokens of the open segment
     this.segFrames = 0;     // encoder frames in the open segment
     this.silentFrames = 0;  // blank frames since the last token
+    this.frame = 0;         // encoder frames decoded since reset (the clock for timestamps)
+    this.firstFrame = 0;    // frame of the open segment's first token
+    this.lastFrame = 0;     // frame of the open segment's last token
     this.frameSec = (cfg.decode_chunk_len * 0.01) / cfg.encoder_frames_per_chunk;
   }
 
   textOf(ids) { return ids.map((i) => symbols[i]).join('').replace(/▁/g, ' ').trim(); }
+
+  // A finished segment: its text plus start/end seconds (from its first and last
+  // token), used by the page to build timed subtitles.
+  segment() {
+    return { text:this.textOf(this.tokens), start:this.firstFrame * this.frameSec,
+             end:(this.lastFrame + 1) * this.frameSec };
+  }
 
   async runDecoder() {
     const y = new ort.Tensor('int64', BigInt64Array.from(this.context.map(BigInt)), [1, cfg.context_size]);
@@ -367,7 +380,10 @@ class Recognizer {
       let best = 0;
       for (let k = 1; k < l.length; k++) if (l[k] > l[best]) best = k;
       this.segFrames++;
+      this.frame++;
       if (best !== cfg.blank_id && best !== cfg.unk_id) {
+        if (!this.tokens.length) this.firstFrame = this.frame - 1;
+        this.lastFrame = this.frame - 1;
         this.tokens.push(best);
         this.context = [...this.context.slice(1), best];
         this.silentFrames = 0;
@@ -384,7 +400,7 @@ class Recognizer {
     const pause = this.silentFrames * this.frameSec >= ENDPOINT_SILENCE_SEC;
     const tooLong = this.segFrames * this.frameSec >= MAX_SEGMENT_SEC;
     if ((pause && this.tokens.length) || tooLong) {
-      if (this.tokens.length) finals.push(this.textOf(this.tokens));
+      if (this.tokens.length) finals.push(this.segment());
       this.tokens = [];
       this.segFrames = 0;
       this.silentFrames = 0;
@@ -397,7 +413,7 @@ class Recognizer {
     if (missing > 0) this.fbank.accept(new Float32Array((missing + 2) * FRAME_SHIFT));
     const finals = [];
     while (this.processed + cfg.T <= this.fbank.framesReady) await this.runChunk(finals);
-    if (this.tokens.length) finals.push(this.textOf(this.tokens));
+    if (this.tokens.length) finals.push(this.segment());
     this.reset();
     return finals;
   }
