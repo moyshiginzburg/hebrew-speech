@@ -105,6 +105,14 @@ def common_page_patches(html, title, site_line):
     return html
 
 
+def add_privacy_line(html, note_id, what):
+    """Show a one-line privacy promise in place of the site's longer note
+    (which is about choosing between device and cloud, and is hidden here)."""
+    note = f'<div id="{note_id}" class="engine-line privacy"></div>\n'
+    return rep(html, note, note +
+               f'    <div class="hist-line privacy">🔒 הכול נשאר במחשב הזה. {what} לא נשלחים לאף אחד, גם אם המחשב מחובר לאינטרנט.</div>\n')
+
+
 def embed(html, worker, sources, out):
     """Append the binaries and the worker as data blocks, write the file."""
     blobs = "".join(
@@ -143,6 +151,7 @@ def build_speech_to_text():
     # Page: on-device transcription only.
     html = common_page_patches(PAGE, "דיבור לטקסט — גרסה ללא אינטרנט",
                                "גרסה חדשה יותר, תמלול בענן וגם הקראת טקסט בקול")
+    html = add_privacy_line(html, "sttPrivacy", "הקול והתמלול")
     html = rep(html, "let sttEngine = localStorage.getItem('el_engine');", "let sttEngine = 'zipformer';")
     html = rep(html, "</style>",
                "  .tabs, .engine-line, .actions .btn:nth-child(3) { display:none !important; }\n"
@@ -188,6 +197,7 @@ def build_text_to_speech():
     # Page: on-device reading only; the transcription part never starts.
     html = common_page_patches(PAGE, "טקסט לדיבור — גרסה ללא אינטרנט",
                                "גרסה חדשה יותר, הקראה בענן וגם תמלול דיבור לטקסט")
+    html = add_privacy_line(html, "ttsPrivacy", "הטקסט וההקראה")
     html = rep(html, "let sttEngine = localStorage.getItem('el_engine');", "let sttEngine = 'zipformer';")
     html = rep(html, "let ttsEngine = TTS[localStorage.getItem('tts_engine')] ? localStorage.getItem('tts_engine') : 'local';",
                "let ttsEngine = 'local';")

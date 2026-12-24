@@ -7,7 +7,9 @@
   current choice: on-device ("בחרתם: במכשיר שלי, לא בענן", nothing leaves the
   device) or cloud ("בחרתם: בענן, דרך ...", sent only to that company), and says
   the site's developer cannot know who used it, for what, or how many people did.
-  Hidden in the offline files together with the engine line, so no rebuild.
+- The offline files show one line instead of that note: everything stays on this
+  computer and nothing is sent, even when it is connected to the internet. Both
+  files rebuilt.
 
 ## 2026-12-13 (honest loading message, one word for the engines)
 
