@@ -31,7 +31,7 @@
   (was "מנוע התמלול" vs. "הקול"). The first-visit choice for transcription now
   also says how much is downloaded the first time (about 70MB).
 - "מחשב" became "מכשיר" wherever it meant the user's own device ("חינם, במכשיר
-  שלי", "המכשיר שלי (חינם)", error messages), since most visits are from phones.
+  שלי", "המכשיר שלי (חינם)", error messages), since the site is used on phones as well as computers.
   The offline-file lines still say "מחשב", because they are about a computer.
 - Both offline files rebuilt.
 
