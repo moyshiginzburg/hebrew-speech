@@ -151,6 +151,12 @@
 
   /* ── Engine line ── */
   .engine-line, .hist-line { text-align:center; color:var(--ink-3); font-size:15px; margin-top:16px; }
+  .privacy {
+    background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 16px;
+    color:var(--ink-2); font-size:16px;
+  }
+  .privacy b { display:block; color:var(--ink); font-size:17px; }
+  .privacy p { margin:4px 0 0; }
   .credit { text-align:center; font-size:12px; color:var(--ink-3); opacity:.7; margin-top:28px; }
   .credit a { color:inherit; text-decoration:none; }
 
@@ -254,6 +260,7 @@
     </div>
 
     <div class="engine-line">תמלול באמצעות: <b id="engineName"></b> · <button class="link" onclick="openSttSetup()">החלפה</button></div>
+    <div id="sttPrivacy" class="engine-line privacy"></div>
     <div class="engine-line offline-dl">💻 יש לכם מחשב בלי אינטרנט?
       <a class="link" href="https://github.com/moyshiginzburg/hebrew-speech/releases/download/offline/speech-to-text-offline.html"
          onclick="showMsg('ההורדה התחילה (בערך 80MB). העבירו את הקובץ למחשב שבלי אינטרנט (למשל בדיסק און קי), ושם לחצו עליו פעמיים. הכי טוב לפתוח אותו בכרום או באדג׳.', 'info')">הורידו גרסה שעובדת בלי אינטרנט</a>
@@ -288,6 +295,7 @@
     <button id="ttsDlBtn" class="btn" onclick="downloadTTSAudio()" style="display:none;margin-top:10px;">💾 לשמור את ההקראה כקובץ</button>
 
     <div class="engine-line">הקראה באמצעות: <b id="ttsEngineName"></b> · <button class="link" onclick="openTtsSetup()">החלפה</button></div>
+    <div id="ttsPrivacy" class="engine-line privacy"></div>
     <div class="engine-line offline-dl">💻 יש לכם מחשב בלי אינטרנט?
       <a class="link" href="https://github.com/moyshiginzburg/hebrew-speech/releases/download/offline/text-to-speech-offline.html"
          onclick="showMsg('ההורדה התחילה (בערך 150MB). העבירו את הקובץ למחשב שבלי אינטרנט (למשל בדיסק און קי), ושם לחצו עליו פעמיים. הכי טוב לפתוח אותו בכרום או באדג׳.', 'info')">הורידו גרסה שעובדת בלי אינטרנט</a>
@@ -632,10 +640,25 @@ function chooseStt(id) {
   showMsg(id === 'zipformer' ? 'מוכן! לחצו על המיקרופון ודברו.' : `מוכן! התמלול ייעשה דרך ${STT[id].name}.`, 'ok', 4000);
 }
 
+// Privacy note under the engine line: says in plain words whether the current
+// choice is on-device or cloud, and who receives the data. Every sentence is a
+// promise to users: keep it true when adding engines or any outside request.
+function privacyNote(engine, words) {
+  const where = engine.account
+    ? `<b>☁️ בחרתם: בענן, דרך ${engine.name}</b>
+       <p>${words.sent} דרך האינטרנט אך ורק ל-${engine.name}, ולא לאף אחד אחר.</p>`
+    : `<b>🔒 בחרתם: במכשיר שלי, לא בענן</b>
+       <p>${words.stays} במכשיר שלכם. הם לא יוצאים ממנו ולא נשלחים לאף אחד.</p>`;
+  return `${where}
+    <p>למי שבנה את האתר אין שום דרך לדעת מי השתמש בו, ${words.what}, ואפילו לא כמה אנשים השתמשו.</p>`;
+}
+
 // Show only the buttons the chosen engine supports.
 function refreshSttUI() {
   const d = STT[sttEngine] || STT.zipformer;
   $('engineName').textContent = d.name;
+  $('sttPrivacy').innerHTML = privacyNote(d, {
+    stays:'הקול שלכם והתמלול נשארים', sent:'כדי לתמלל, הקול שלכם נשלח', what:'מה נאמר או תומלל' });
   $('micBtn').style.display = d.live ? '' : 'none';
   $('fileBtn').style.display = d.file ? '' : 'none';
   $('orLine').style.display = d.live && d.file ? '' : 'none';
@@ -1340,6 +1363,8 @@ function chooseTts(id) {
 function refreshTtsUI() {
   const d = TTS[ttsEngine];
   $('ttsEngineName').textContent = d.name;
+  $('ttsPrivacy').innerHTML = privacyNote(d, {
+    stays:'הטקסט וההקראה נשארים', sent:'כדי להקריא, הטקסט שלכם נשלח', what:'מה נכתב או הוקרא' });
   $('ttsVoice').innerHTML = d.voices.map(v => `<option value="${v.id}">${v.label}</option>`).join('');
   const saved = localStorage.getItem('tts_voice_' + ttsEngine);
   if (saved && d.voices.some(v => v.id === saved)) $('ttsVoice').value = saved;

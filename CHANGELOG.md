@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-25 (privacy note)
+
+### Added
+- A plain-Hebrew privacy note under the engine line in both tabs. It follows the
+  current choice: on-device ("בחרתם: במכשיר שלי, לא בענן", nothing leaves the
+  device) or cloud ("בחרתם: בענן, דרך ...", sent only to that company), and says
+  the site's developer cannot know who used it, for what, or how many people did.
+  Hidden in the offline files together with the engine line, so no rebuild.
+
 ## 2026-12-13 (honest loading message, one word for the engines)
 
 ### Fixed
