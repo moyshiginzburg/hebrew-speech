@@ -36,7 +36,9 @@
       first choice saves exactly the text on screen. ElevenLabs files are
       always sent with speaker detection: when two or more speakers are found
       the text is shown as one paragraph per turn ("דובר 1: ...") and the
-      subtitles carry the speaker too.
+      subtitles carry the speaker too. Their subtitles come ready-made from
+      ElevenLabs, in the same answer as the text; for live dictation and the
+      other engines the page cuts the subtitles itself.
     - Text to speech: the default is "on my computer" (tts-worker.js, a female
       Piper voice or a male tiny-voca voice, no key, the text never leaves the
       device); the cloud options send the text to ElevenLabs (paid) or Gemini
@@ -1211,16 +1213,20 @@ async function readJson(resp) {
 // ElevenLabs Scribe v3: the whole file in one request (multipart upload),
 // always with speaker detection and word times. If two or more speakers are
 // found, the text is shown as one paragraph per turn ("דובר 1: ..."); with one
-// speaker it looks exactly as before. Word times become the VTT cues.
+// speaker it looks exactly as before. The subtitles come ready from ElevenLabs
+// (SRT, its default rules: 2 lines x 42 characters, up to 4 s, cut at pauses).
 async function transcribeElevenLabs(file) {
   setProgress(30, 'שולח את הקובץ...');
   const fd = new FormData();
   fd.append('file', file); fd.append('model_id', 'scribe_v3'); fd.append('language_code', 'he');
   fd.append('diarize', 'true'); fd.append('timestamps_granularity', 'word');
+  fd.append('tag_audio_events', 'false');   // no "(laughter)" in the text or the subtitles
+  // Ready-made subtitles in the same answer (no extra charge), kept for "שמירה".
+  fd.append('additional_formats', JSON.stringify([{ format:'srt', include_speakers:true }]));
   const data = await readJson(await fetch('https://api.elevenlabs.io/v1/speech-to-text',
     { method:'POST', headers:{ 'xi-api-key':keyOf(STT.elevenlabs) }, body:fd }));
   if (!data.text) throw new Error('לא התקבל טקסט.');
-  const items = (data.words || []).filter((w) => w.type !== 'audio_event');
+  const items = data.words || [];
   // speaker_0, speaker_3... -> 1, 2... in order of first appearance
   const order = [];
   for (const w of items) if (w.type === 'word' && w.speaker_id != null && !order.includes(w.speaker_id)) order.push(w.speaker_id);
@@ -1237,8 +1243,22 @@ async function transcribeElevenLabs(file) {
     }
     appendTranscript(turns.map((x) => `${SPEAKER} ${x.spk}: ${x.t.trim()}`).join('\n'), true, true);
   }
-  addCues(wordsToCues(items.filter((w) => w.type === 'word' && w.start != null)
-    .map((w) => ({ w:w.text.trim(), s:w.start, e:w.end ?? w.start, spk:spkOf(w) }))));
+  addCues(srtToCues(data.additional_formats?.[0]?.content || '', (id) => (multi ? order.indexOf(id) + 1 : undefined)));
+}
+// ElevenLabs' SRT text -> cues, keeping its own subtitle and line breaks. It
+// writes "[speaker_0] " only where the speaker changes, so the last speaker is
+// carried on to the following subtitles. `spkNum` turns the id into 1, 2...
+function srtToCues(srt, spkNum) {
+  const sec = (t) => { const [h, m, s] = t.replace(',', '.').split(':'); return h * 3600 + m * 60 + +s; };
+  const out = [];
+  let spk;
+  for (const block of srt.trim().split(/\r?\n\s*\r?\n/)) {
+    const m = block.match(/([\d:,]+) --> ([\d:,]+)\r?\n([\s\S]+)/);
+    if (!m) continue;
+    const t = m[3].replace(/\[(speaker_\d+)\]\s*/g, (_, id) => { spk = spkNum(id); return ''; }).trim();
+    if (t) out.push({ s:sec(m[1]), e:sec(m[2]), t, spk });
+  }
+  return out;
 }
 // Groq Whisper large-v3 (OpenAI-compatible endpoint).
 // Whisper tends to silently skip whole sentences when it gets a long recording,

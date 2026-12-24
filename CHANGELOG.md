@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-25 (ready-made subtitles from ElevenLabs)
+
+### Changed
+- ElevenLabs files: the subtitles are now the ones ElevenLabs makes itself
+  (`additional_formats: srt`, its default rules), requested together with the
+  text and kept until "שמירה" -> "כתוביות עם זמנים". Before, the page cut them from
+  the word times and could show one subtitle for 12 seconds in a 91-character
+  line; now at most two lines of 42 characters and 4 seconds. The buttons, the
+  text on screen and the speaker marks are unchanged.
+- Sound tags such as "(laughter)" are now turned off in the request itself, so they
+  appear neither in the text nor in the subtitles.
+- Measured on the same 174-second recording: the same charge with and without the
+  subtitles (193 credits, $0.0193).
+- Live dictation, Groq and the on-device engine still use the page's own cutting,
+  so the offline files do not change.
+
 ## 2026-12-25 (privacy note)
 
 ### Added
