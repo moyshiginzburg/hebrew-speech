@@ -26,8 +26,9 @@
  *      times of its first and last token (seconds since the recording or file
  *      started; the page uses them for subtitles); the open segment is sent as
  *      partial text after every chunk.
- *   5. finish: pads the tail with silence so the last words are decoded, sends
- *      the remaining text and resets for the next recording or file.
+ *   5. finish: adds 1.5 s of silence (the model writes a word slightly after
+ *      hearing it, so without it the last word can be cut), fills the last
+ *      chunk, sends the remaining text and resets for the next recording or file.
  *
  * MESSAGES
  *   in : {type:'init'} | {type:'audio', samples:Float32Array, rate:number}
@@ -59,6 +60,7 @@ const FFT_SIZE = 512;
 const NUM_MEL = 80;
 const ENDPOINT_SILENCE_SEC = 1.2;
 const MAX_SEGMENT_SEC = 20;
+const TAIL_SILENCE_SEC = 1.5; // added after the audio, as in the model card's usage example
 
 let ort = null;
 let sessions = null;
@@ -420,8 +422,10 @@ class Recognizer {
     }
   }
 
-  // Pad with silence so the last partial chunk is decoded, return the rest.
+  // Add the tail silence, fill up the last partial chunk so it is decoded too,
+  // and return the rest of the text.
   async finish() {
+    this.fbank.accept(new Float32Array(TAIL_SILENCE_SEC * SAMPLE_RATE));
     const missing = this.processed + cfg.T - this.fbank.framesReady;
     if (missing > 0) this.fbank.accept(new Float32Array((missing + 2) * FRAME_SHIFT));
     const finals = [];

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-26 (last word no longer cut on the device)
+
+### Fixed
+- On-device transcription could cut the last word when a recording ended right
+  after it ("איש" instead of "אישיות"). The worker only filled up the last
+  1.28-second chunk, so the silence after the speech was anything from 0.03 to
+  1.3 seconds, depending on the recording's length. It now always adds 1.5
+  seconds of silence first, as in the model card's usage example. Offline
+  transcription file rebuilt.
+
 ## 2026-12-25 (ready-made subtitles from ElevenLabs)
 
 ### Changed
