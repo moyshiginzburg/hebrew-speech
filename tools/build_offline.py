@@ -150,7 +150,7 @@ def build_speech_to_text():
 
     # Page: on-device transcription only.
     html = common_page_patches(PAGE, "דיבור לטקסט — גרסה ללא אינטרנט",
-                               "גרסה חדשה יותר, תמלול בענן וגם הקראת טקסט בקול")
+                               "עדכונים, תמלול בענן וגם הקראת טקסט בקול, באתר")
     html = add_privacy_line(html, "sttPrivacy", "הקול והתמלול")
     html = rep(html, "let sttEngine = localStorage.getItem('el_engine');", "let sttEngine = 'zipformer';")
     html = rep(html, "</style>",
@@ -196,7 +196,7 @@ def build_text_to_speech():
 
     # Page: on-device reading only; the transcription part never starts.
     html = common_page_patches(PAGE, "טקסט לדיבור — גרסה ללא אינטרנט",
-                               "גרסה חדשה יותר, הקראה בענן וגם תמלול דיבור לטקסט")
+                               "עדכונים, הקראה בענן וגם תמלול דיבור לטקסט, באתר")
     html = add_privacy_line(html, "ttsPrivacy", "הטקסט וההקראה")
     html = rep(html, "let sttEngine = localStorage.getItem('el_engine');", "let sttEngine = 'zipformer';")
     html = rep(html, "let ttsEngine = TTS[localStorage.getItem('tts_engine')] ? localStorage.getItem('tts_engine') : 'local';",

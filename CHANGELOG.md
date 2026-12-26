@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-26 (offline files: clearer line about the site)
+
+### Changed
+- The small line at the bottom of both offline files now starts with "עדכונים"
+  and ends with "באתר", instead of starting with "גרסה חדשה יותר", which sounded
+  as if a file downloaded today was already outdated. No version date is shown,
+  on purpose: it cannot be checked without internet, and an old date would make a
+  working file look abandoned. Both offline files rebuilt.
+
 ## 2026-12-26 (last word no longer cut on the device)
 
 ### Fixed
