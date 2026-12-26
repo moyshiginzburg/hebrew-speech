@@ -943,7 +943,8 @@ function micError() {
 
 // Open the microphone and call onChunk(Float32Array, sampleRate) about every
 // 100 ms with the raw samples (a tiny AudioWorklet forwards them).
-// Returns { stream, ctx }; close with closeMic().
+// Returns { stream, ctx, flush }; close with closeMic(), which first passes on
+// the last samples (less than 100 ms) so the end of the last word is not lost.
 async function openMic(onChunk) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio:{ channelCount:1, echoCancellation:true, noiseSuppression:true } });
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -954,22 +955,25 @@ async function openMic(onChunk) {
     await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type:'application/javascript' })));
     const tap = new AudioWorkletNode(ctx, 'mic-tap');
     let pending = [], count = 0;
-    tap.port.onmessage = (e) => {
-      pending.push(e.data); count += e.data.length;
-      if (count < ctx.sampleRate / 10) return;
+    const sendPending = () => {
+      if (!count) return;
       const buf = new Float32Array(count); let off = 0;
       pending.forEach(p => { buf.set(p, off); off += p.length; });
       pending = []; count = 0;
       onChunk(buf, ctx.sampleRate);
     };
+    tap.port.onmessage = (e) => {
+      pending.push(e.data); count += e.data.length;
+      if (count >= ctx.sampleRate / 10) sendPending();
+    };
     ctx.createMediaStreamSource(stream).connect(tap);
-    return { stream, ctx };
+    return { stream, ctx, flush:() => { tap.port.onmessage = null; sendPending(); } };
   } catch (err) {
     closeMic({ stream, ctx });
     throw err;
   }
 }
-function closeMic(mic) { mic.stream.getTracks().forEach(t => t.stop()); mic.ctx.close(); }
+function closeMic(mic) { if (mic.flush) mic.flush(); mic.stream.getTracks().forEach(t => t.stop()); mic.ctx.close(); }
 
 /* ── ElevenLabs live (Scribe v3 Live, over WebSocket) ──
    A browser WebSocket cannot carry the API key as a header, so the page

@@ -9,6 +9,9 @@
   1.3 seconds, depending on the recording's length. It now always adds 1.5
   seconds of silence first, as in the model card's usage example. Offline
   transcription file rebuilt.
+- Stopping a dictation dropped the last samples of the microphone (up to 0.1
+  second) in both live engines. They are now sent before the recording is
+  finished.
 
 ## 2026-12-25 (ready-made subtitles from ElevenLabs)
 
